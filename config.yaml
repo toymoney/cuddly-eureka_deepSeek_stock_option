@@ -1,5 +1,5 @@
 # -------------------------------------------------------------------
-# RISK‑FREE & DIVIDEND ASSUMPTIONS
+# RISK-FREE & DIVIDEND ASSUMPTIONS
 # -------------------------------------------------------------------
 risk_free_rate: 0.065          # 6.5% annualised
 dividend_yield: 0.012          # 1.2% continuous dividend yield (set 0 for indices)
@@ -11,36 +11,41 @@ min_gap_pct: 5.0               # minimum |gap| % to trigger an alert
 max_bid_ask_spread_pct: 5.0    # spread > 5% of mid → illiquid, skip
 
 # -------------------------------------------------------------------
-# INDEX CROSS‑VERIFICATION
+# STRIKE SELECTION
 # -------------------------------------------------------------------
-index_spot_move_threshold_pct: 0.2   # spot move > 0.2% counts as directional
-index_pcr_bullish: 1.2               # PCR above this + OI build‑up = bullish
-index_pcr_bearish: 0.8               # PCR below this + OI build‑up = bearish
+# Only the ATM strike and this many strikes above & below are scanned.
+# 1 ⇒ ATM, ATM+1, ATM-1 (three strikes total).
+atm_strikes_each_side: 1
 
 # -------------------------------------------------------------------
-# REVERSE‑TRADE (PAPER) HEURISTIC
+# INDEX CROSS-VERIFICATION
 # -------------------------------------------------------------------
-reverse_trade_min_delta: 0.15        # delta below this → target unlikely
-reverse_trade_max_days: 3.0          # days to expiry below this → time‑decay risk
+index_spot_move_threshold_pct: 0.2
+index_pcr_bullish: 1.2
+index_pcr_bearish: 0.8
 
 # -------------------------------------------------------------------
-# INSTRUMENTS TO MONITOR
+# REVERSE-TRADE (PAPER) HEURISTIC
+# -------------------------------------------------------------------
+reverse_trade_min_delta: 0.15
+reverse_trade_max_days: 3.0
+
+# -------------------------------------------------------------------
+# INSTRUMENTS
 # -------------------------------------------------------------------
 indices:
   - name: "Nifty 50"
     instrument_key: "NSE_INDEX|Nifty 50"
-    expiry_keyword: "current_week"       # weekly expiry
+    expiry_keyword: "current_week"
   - name: "Nifty Bank"
     instrument_key: "NSE_INDEX|Nifty Bank"
     expiry_keyword: "current_week"
 
+# One stock – one alert per run. Add more entries here if you later
+# want to widen the scope; each stock still gets at most one alert
+# per run and will not fire again while an OPEN alert exists.
 stocks:
   - symbol: "HDFCBANK"
     instrument_key: "NSE_EQ|INE040A01034"
-    index: "Nifty 50"                    # which index to cross‑check
-    expiry_keywords: ["current_month", "next_month"]
-
-  - symbol: "RELIANCE"
-    instrument_key: "NSE_EQ|INE002A01018"
     index: "Nifty 50"
     expiry_keywords: ["current_month", "next_month"]
