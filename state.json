@@ -1,0 +1,32 @@
+{
+  "alerts": {
+    "NSE_FO|96369_2026-12-29": {
+      "symbol": "HDFCBANK",
+      "strike": 870.0,
+      "option_type": "CE",
+      "instrument_key": "NSE_FO|96369",
+      "expiry": "2026-12-29",
+      "entry": 21.1,
+      "target": 29.269526465546107,
+      "ltp": 21.1,
+      "theoretical": 29.269526465546107,
+      "gap_pct": 38.72,
+      "iv": 24.66,
+      "delta": 0.4603,
+      "gamma": 0.0063,
+      "theta": -0.3901,
+      "vega": 1.0124,
+      "rho": -0.4167,
+      "days_to_expiry": 30.8,
+      "years_to_expiry": 0.0843,
+      "oi": 5792150.0,
+      "oi_change": 1045200.0,
+      "spot": 857.25,
+      "signal_direction": "BULLISH",
+      "index_confirmation": "NEUTRAL",
+      "status": "OPEN",
+      "alerted_at": "2026-11-28T14:54:06.171913+00:00"
+    }
+  },
+  "last_index_bias": {}
+}
