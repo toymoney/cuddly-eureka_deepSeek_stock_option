@@ -1,0 +1,55 @@
+name: NSE Option Alert
+
+on:
+  schedule:
+    # 09:15–15:30 IST = 03:45–10:00 UTC, every 15 min Mon–Fri
+    - cron: "*/15 3-9 * * 1-5"
+    - cron: "0,15,30,45 10 * * 1-5"
+  workflow_dispatch:   # manual trigger
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed if you choose to commit state
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore state cache
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: option-alert-state-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            option-alert-state-${{ github.ref_name }}-
+
+      - name: Run alert system
+        env:
+          UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python main.py
+
+      - name: Save state cache
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: option-alert-state-${{ github.ref_name }}-${{ github.run_id }}
+
+      - name: Commit state (optional)
+        if: always()
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add state.json || true
+          git diff --quiet && git diff --staged --quiet || git commit -m "chore: update alert state [skip ci]"
+          git push || true
