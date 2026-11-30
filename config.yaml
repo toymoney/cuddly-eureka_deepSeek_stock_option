@@ -7,14 +7,12 @@ dividend_yield: 0.012          # 1.2% continuous dividend yield (set 0 for indic
 # -------------------------------------------------------------------
 # GAP DETECTION
 # -------------------------------------------------------------------
-min_gap_pct: 5.0               # minimum |gap| % to trigger an alert
-max_bid_ask_spread_pct: 5.0    # spread > 5% of mid → illiquid, skip
+min_gap_pct: 5.0
+max_bid_ask_spread_pct: 5.0
 
 # -------------------------------------------------------------------
-# STRIKE SELECTION
+# STRIKE SELECTION  (ATM ± N)
 # -------------------------------------------------------------------
-# Only the ATM strike and this many strikes above & below are scanned.
-# 1 ⇒ ATM, ATM+1, ATM-1 (three strikes total).
 atm_strikes_each_side: 1
 
 # -------------------------------------------------------------------
@@ -34,16 +32,17 @@ reverse_trade_max_days: 3.0
 # INSTRUMENTS
 # -------------------------------------------------------------------
 indices:
+  # Nifty 50 still has weekly expiry → current_week is valid.
   - name: "Nifty 50"
     instrument_key: "NSE_INDEX|Nifty 50"
     expiry_keyword: "current_week"
+
+  # Bank Nifty weekly contracts were discontinued in Nov 2024.
+  # It has monthly expiries only → current_week returns an EMPTY chain.
   - name: "Nifty Bank"
     instrument_key: "NSE_INDEX|Nifty Bank"
-    expiry_keyword: "current_week"
+    expiry_keyword: "current_month"
 
-# One stock – one alert per run. Add more entries here if you later
-# want to widen the scope; each stock still gets at most one alert
-# per run and will not fire again while an OPEN alert exists.
 stocks:
   - symbol: "HDFCBANK"
     instrument_key: "NSE_EQ|INE040A01034"
