@@ -347,11 +347,24 @@ def main():
     errors = []
 
     # 1. Index cross-verification data – resilient to LTP endpoint failure
+        # 1. Index cross-verification data – resilient to BOTH
+    #    an LTP endpoint failure and an empty option chain
     index_bias = {}
     for idx in CFG["indices"]:
         try:
             chain = fetch_option_chain(idx["instrument_key"], idx["expiry_keyword"])
-            spot  = chain["data"][0]["underlying_spot_price"]
+
+            # Upstox returns {"status":"success","data":[]} for an invalid
+            # or expired expiry keyword (e.g. current_week on Bank Nifty,
+            # which has monthly-only expiries since Nov 2024). Guard it.
+            if not chain.get("data"):
+                raise ValueError(
+                    f"empty option chain for {idx['instrument_key']} "
+                    f"with expiry keyword {idx['expiry_keyword']!r} "
+                    f"- check that this index actually has that expiry"
+                )
+
+            spot = chain["data"][0]["underlying_spot_price"]
 
             try:
                 q = fetch_spot_quote(idx["instrument_key"])
