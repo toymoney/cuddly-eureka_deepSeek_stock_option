@@ -6,11 +6,25 @@ Informational only – NOT investment advice.
 Scope: only ATM, ATM+1, ATM-1 strikes are scanned. At most ONE alert per
 stock per run; a stock with an existing OPEN alert is skipped until the
 alert resolves.
+
+Fixes in this revision
+----------------------
+* fetch_spot_quote() now uses the v3 LTP endpoint (the v2 one is deprecated
+  and returns {"status":"success","data":{}} for index keys such as
+  NSE_INDEX|Nifty Bank).
+* The v3 response 'data' object is keyed by <EXCHANGE>:<TRADING_SYMBOL>
+  (e.g. 'NSE_INDEX:Nifty 50'), so the lookup converts the request key's
+  pipe '|' into a colon ':'.
+* Index loop is now resilient: if the LTP call fails, it falls back to the
+  option chain's underlying_spot_price and treats the spot move as neutral,
+  so PCR + OI-bias cross-verification still runs.
+* send_telegram() honours Telegram's 429 retry_after and logs each send.
 """
 
 import os
 import json
 import math
+import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -24,14 +38,17 @@ from scipy.stats import norm
 CONFIG_PATH = Path(__file__).parent / "config.yaml"
 STATE_PATH  = Path(__file__).parent / "state.json"
 
+
 def load_config() -> dict:
     with open(CONFIG_PATH, "r") as f:
         return yaml.safe_load(f)
+
 
 CFG = load_config()
 
 UPSTOX_BASE   = "https://api.upstox.com"
 TELEGRAM_BASE = "https://api.telegram.org/bot"
+
 
 # ---------------------------------------------------------------------------
 # UPSTOX HELPERS
@@ -46,6 +63,7 @@ def upstox_headers() -> dict:
         "User-Agent": "NSE-Options-Alert/1.0",
     }
 
+
 def upstox_get(path: str, params: dict | None = None) -> dict:
     r = requests.get(f"{UPSTOX_BASE}{path}", headers=upstox_headers(),
                      params=params, timeout=20)
@@ -54,16 +72,41 @@ def upstox_get(path: str, params: dict | None = None) -> dict:
     r.raise_for_status()
     return r.json()
 
+
 def fetch_option_chain(instrument_key: str, expiry: str) -> dict:
     return upstox_get("/v2/option/chain", {
         "instrument_key": instrument_key,
         "expiry_date": expiry,
     })
 
+
 def fetch_spot_quote(instrument_key: str) -> dict:
-    data = upstox_get("/v2/market-quote/ltp", {"instrument_key": instrument_key})
-    row = data["data"][instrument_key]
-    return {"ltp": row["last_price"], "prev_close": row["cp"]}
+    """
+    Returns {'ltp': float, 'prev_close': float}.
+
+    Uses the V3 LTP endpoint (V2 is deprecated and returns an empty data
+    object for index keys such as NSE_INDEX|Nifty Bank). The response 'data'
+    object is keyed by <EXCHANGE>:<TRADING_SYMBOL>, so the request key's
+    pipe becomes a colon in the response (e.g. 'NSE_INDEX:Nifty 50').
+    """
+    data = upstox_get("/v3/market-quote/ltp",
+                      {"instrument_key": instrument_key})
+    payload = data.get("data") or {}
+
+    response_key = instrument_key.replace("|", ":")
+    row = payload.get(response_key)
+    if row is None and len(payload) == 1:
+        # Tolerate a different normalisation of the trading symbol
+        row = next(iter(payload.values()))
+    if row is None:
+        raise KeyError(
+            f"LTP response missing {response_key!r}; got {list(payload)}"
+        )
+
+    prev_close = row.get("cp") or row.get("prev_close") or row["last_price"]
+    return {"ltp": float(row["last_price"]),
+            "prev_close": float(prev_close)}
+
 
 # ---------------------------------------------------------------------------
 # BLACK-SCHOLES & GREEKS
@@ -77,6 +120,7 @@ def bs_price(S, K, T, r, q, sigma, option_type="call"):
         return S * math.exp(-q * T) * norm.cdf(d1) - K * math.exp(-r * T) * norm.cdf(d2)
     return K * math.exp(-r * T) * norm.cdf(-d2) - S * math.exp(-q * T) * norm.cdf(-d1)
 
+
 def bs_rho(S, K, T, r, q, sigma, option_type="call"):
     if T <= 0 or sigma <= 0:
         return 0.0
@@ -85,6 +129,7 @@ def bs_rho(S, K, T, r, q, sigma, option_type="call"):
     if option_type == "call":
         return K * T * math.exp(-r * T) * norm.cdf(d2) / 100.0
     return -K * T * math.exp(-r * T) * norm.cdf(-d2) / 100.0
+
 
 def compute_fair_value_and_rho(spot, strike, expiry_dt, iv, option_type):
     now = datetime.now(timezone.utc)
@@ -96,13 +141,13 @@ def compute_fair_value_and_rho(spot, strike, expiry_dt, iv, option_type):
     rho  = bs_rho(spot, strike, T, r, q, sigma, option_type)
     return fair, rho, T
 
+
 # ---------------------------------------------------------------------------
 # ATM ± N STRIKE SELECTION
 # ---------------------------------------------------------------------------
 def get_atm_strikes(chain_data: dict, spot: float, n_up_down: int = 1) -> set:
     """
-    Return the set {ATM-1, ATM, ATM+1} (or wider if n_up_down > 1).
-    ATM = the strike closest to spot.
+    Return the set {ATM-N, ..., ATM, ..., ATM+N}. ATM = strike closest to spot.
     """
     strikes = sorted({row["strike_price"] for row in chain_data["data"]})
     if not strikes:
@@ -111,6 +156,7 @@ def get_atm_strikes(chain_data: dict, spot: float, n_up_down: int = 1) -> set:
     lo = max(0, atm_idx - n_up_down)
     hi = min(len(strikes) - 1, atm_idx + n_up_down)
     return set(strikes[lo:hi + 1])
+
 
 # ---------------------------------------------------------------------------
 # LIQUIDITY
@@ -127,6 +173,7 @@ def is_liquid(market_data: dict) -> bool:
     spread_pct = (ask - bid) / mid if mid > 0 else 1.0
     return spread_pct <= CFG["max_bid_ask_spread_pct"]
 
+
 # ---------------------------------------------------------------------------
 # INDEX BIAS
 # ---------------------------------------------------------------------------
@@ -140,9 +187,11 @@ def compute_index_bias(chain_data: dict, spot_change_pct: float) -> dict:
             prev_oi = md.get("prev_oi", oi)
             chg = oi - prev_oi
             if side == "call_options":
-                total_call_oi += oi; call_oi_change += chg
+                total_call_oi += oi
+                call_oi_change += chg
             else:
-                total_put_oi  += oi; put_oi_change  += chg
+                total_put_oi  += oi
+                put_oi_change += chg
     pcr = total_put_oi / total_call_oi if total_call_oi else 0
     oi_change_bias = put_oi_change - call_oi_change
 
@@ -170,18 +219,48 @@ def compute_index_bias(chain_data: dict, spot_change_pct: float) -> dict:
         "opt_dir": opt_dir,
     }
 
+
 # ---------------------------------------------------------------------------
 # TELEGRAM
 # ---------------------------------------------------------------------------
-def send_telegram(text: str):
-    token = os.environ["TELEGRAM_BOT_TOKEN"]
+def send_telegram(text: str, max_retries: int = 5):
+    """
+    Send a Telegram message. Handles 429 rate limits by honouring the
+    server-provided retry_after value (with exponential-backoff fallback).
+    Logs each successful send so the Actions log shows what happened.
+    """
+    token   = os.environ["TELEGRAM_BOT_TOKEN"]
     chat_id = os.environ["TELEGRAM_CHAT_ID"]
-    r = requests.post(f"{TELEGRAM_BASE}{token}/sendMessage",
-                      json={"chat_id": chat_id, "text": text,
-                            "parse_mode": "HTML",
-                            "disable_web_page_preview": True},
-                      timeout=15)
-    r.raise_for_status()
+    url     = f"{TELEGRAM_BASE}{token}/sendMessage"
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+    }
+
+    for attempt in range(max_retries):
+        r = requests.post(url, json=payload, timeout=15)
+
+        if r.status_code == 429:
+            try:
+                retry_after = r.json().get("parameters", {}).get("retry_after", 0)
+            except Exception:
+                retry_after = 0
+            wait = retry_after + 1 if retry_after else min(2 ** attempt, 60)
+            print(f"Telegram 429 – sleeping {wait}s before retry {attempt + 1}/{max_retries}")
+            time.sleep(wait)
+            continue
+
+        r.raise_for_status()
+        # Compact success log (second line carries the symbol/strike)
+        lines = text.splitlines()
+        summary = lines[1] if len(lines) > 1 else text[:80]
+        print(f"✅ Telegram sent: {summary}")
+        return
+
+    raise RuntimeError(f"Telegram sendMessage failed after {max_retries} retries")
+
 
 def format_alert(a: dict) -> str:
     return (
@@ -196,6 +275,7 @@ def format_alert(a: dict) -> str:
         f"Signal: {a['signal_direction']} | Index confirmation: {a['index_confirmation']}"
     )
 
+
 # ---------------------------------------------------------------------------
 # STATE
 # ---------------------------------------------------------------------------
@@ -205,13 +285,16 @@ def load_state() -> dict:
             return json.load(f)
     return {"alerts": {}, "last_index_bias": {}}
 
+
 def save_state(state: dict):
     with open(STATE_PATH, "w") as f:
         json.dump(state, f, indent=2, default=str)
 
+
 def has_open_alert_for_stock(state: dict, symbol: str) -> bool:
     return any(a["symbol"] == symbol and a["status"] == "OPEN"
                for a in state["alerts"].values())
+
 
 # ---------------------------------------------------------------------------
 # OUTCOME TRACKING
@@ -236,6 +319,7 @@ def check_outcomes(state: dict):
                 f"Entry {alert['entry']:.2f} → Target {alert['target']:.2f}"
             )
 
+
 # ---------------------------------------------------------------------------
 # REVERSE TRADE (PAPER)
 # ---------------------------------------------------------------------------
@@ -247,10 +331,12 @@ def maybe_send_reverse_trade(alert: dict):
             f"<b>DEEPSEEK ALERT – PAPER REVERSE TRADE SUGGESTION</b>\n"
             f"Paper only – not a real order.\n"
             f"{alert['symbol']} {alert['strike']} {alert['option_type']}\n"
-            f"Reason: Delta {delta:.4f} and {days:.1f} days left – target {alert['target']:.2f} unlikely.\n"
+            f"Reason: Delta {delta:.4f} and {days:.1f} days left – "
+            f"target {alert['target']:.2f} unlikely.\n"
             f"Suggested entry: {alert['ltp']:.2f} | Suggested exit: {alert['target']:.2f}\n"
             f"Time-based exit signal (not a stop-loss)."
         )
+
 
 # ---------------------------------------------------------------------------
 # MAIN
@@ -260,16 +346,26 @@ def main():
     now_utc = datetime.now(timezone.utc)
     errors = []
 
-    # 1. Index cross-verification data
+    # 1. Index cross-verification data – resilient to LTP endpoint failure
     index_bias = {}
     for idx in CFG["indices"]:
         try:
-            q = fetch_spot_quote(idx["instrument_key"])
-            change_pct = ((q["ltp"] - q["prev_close"]) / q["prev_close"]) * 100
             chain = fetch_option_chain(idx["instrument_key"], idx["expiry_keyword"])
+            spot  = chain["data"][0]["underlying_spot_price"]
+
+            try:
+                q = fetch_spot_quote(idx["instrument_key"])
+                change_pct = ((q["ltp"] - q["prev_close"]) / q["prev_close"]) * 100
+            except Exception as e:
+                print(f"Index {idx['name']}: LTP unavailable ({e}); "
+                      f"using chain spot, spot move treated as neutral")
+                change_pct = 0.0
+
             index_bias[idx["name"]] = compute_index_bias(chain, change_pct)
+            print(f"Index {idx['name']}: {index_bias[idx['name']]}")
         except Exception as e:
             errors.append(f"Index {idx['name']}: {e}")
+
     state["last_index_bias"] = index_bias
 
     # 2. Stocks – ATM ± 1 only, at most one alert per stock per run
@@ -324,7 +420,10 @@ def main():
                         spot, strike, expiry_dt, iv, opt_type.lower())
                     gap_pct = ((fair - ltp) / ltp) * 100
                     if abs(gap_pct) < CFG["min_gap_pct"]:
+                        print(f"  scan {strike} {opt_type}: gap={gap_pct:+.2f}% "
+                              f"(below {CFG['min_gap_pct']}%)")
                         continue
+                    print(f"  candidate {strike} {opt_type}: gap={gap_pct:+.2f}%")
 
                     if gap_pct > 0:
                         signal_dir = "BULLISH" if opt_type == "CE" else "BEARISH"
@@ -337,7 +436,7 @@ def main():
                     if idx_dir == signal_dir or idx_dir == "NEUTRAL":
                         confirmation = "CONFIRMED" if idx_dir == signal_dir else "NEUTRAL"
                     else:
-                        print(f"CONFLICT: {stock['symbol']} {strike} {opt_type} "
+                        print(f"  CONFLICT: {stock['symbol']} {strike} {opt_type} "
                               f"{signal_dir} vs index {idx_dir}")
                         continue
 
@@ -372,6 +471,7 @@ def main():
                 break
 
         if not candidates:
+            print(f"{stock['symbol']}: no qualifying candidate this run")
             continue
 
         # Exactly one alert per stock: highest |gap| wins
@@ -380,8 +480,12 @@ def main():
         alert_key = f"{best['instrument_key']}_{best['expiry']}"
         if alert_key in state["alerts"] and state["alerts"][alert_key]["status"] == "OPEN":
             continue
+
         send_telegram(format_alert(best))
         state["alerts"][alert_key] = best
+
+        # Stay under Telegram's ~1 msg/sec per-chat limit
+        time.sleep(1.2)
         maybe_send_reverse_trade(best)
 
     # 3. Resolve open alerts
@@ -394,6 +498,7 @@ def main():
     if errors:
         send_telegram("<b>DEEPSEEK ALERT – SYSTEM ERRORS</b>\n"
                       + "\n".join(errors[:5]))
+
 
 if __name__ == "__main__":
     main()
