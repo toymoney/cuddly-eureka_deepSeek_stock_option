@@ -28,5 +28,14 @@
       "alerted_at": "2026-11-28T14:54:06.171913+00:00"
     }
   },
-  "last_index_bias": {}
+  "last_index_bias": {
+    "Nifty 50": {
+      "direction": "BULLISH",
+      "pcr": 1.248,
+      "oi_change_bias": 150260045.0,
+      "spot_change_pct": 2.122,
+      "spot_dir": "BULLISH",
+      "opt_dir": "BULLISH"
+    }
+  }
 }
