@@ -36,6 +36,14 @@
       "spot_change_pct": 2.122,
       "spot_dir": "BULLISH",
       "opt_dir": "BULLISH"
+    },
+    "Nifty Bank": {
+      "direction": "NEUTRAL",
+      "pcr": 0.945,
+      "oi_change_bias": 826410.0,
+      "spot_change_pct": 2.77,
+      "spot_dir": "BULLISH",
+      "opt_dir": "NEUTRAL"
     }
   }
 }
