@@ -29,6 +29,13 @@ reverse_trade_min_delta: 0.15
 reverse_trade_max_days: 3.0
 
 # -------------------------------------------------------------------
+# LIVE / COOLDOWN / EXPIRY
+# -------------------------------------------------------------------
+live_poll_interval_seconds: 30      # how often live_runner scans
+alert_cooldown_minutes: 30          # same strike+type cannot re-alert within this window
+alert_max_age_hours: 6              # OPEN alerts older than this become EXPIRED
+
+# -------------------------------------------------------------------
 # INSTRUMENTS
 # -------------------------------------------------------------------
 indices:
