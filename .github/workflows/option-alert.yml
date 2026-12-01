@@ -2,8 +2,8 @@ name: NSE Option Alert
 
 on:
   schedule:
-    - cron: "*/15 3-9 * * 1-5"
-    - cron: "0,15,30,45 10 * * 1-5"
+    # UTC. Backup triggers queue behind the active monitoring session.
+    - cron: "7,22,37,52 3-9 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -16,10 +16,9 @@ concurrency:
 jobs:
   alert:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 210
     steps:
-      - name: Checkout repository
+      - name: Checkout latest branch state
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -33,16 +32,109 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Check Python syntax
+      - name: Check scanner syntax
         run: python -m py_compile main.py
 
-      - name: Run alert system
+      - name: Configure state persistence
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Monitor market continuously
         env:
           PYTHONUNBUFFERED: "1"
           UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python main.py
+          BRANCH_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          python -u - <<'PY'
+          import os
+          import subprocess
+          import sys
+          import time
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          IST = ZoneInfo("Asia/Kolkata")
+          started = time.monotonic()
+          checkpoint_at = started
+          sweeps = 0
+          failures = 0
+          consecutive_failures = 0
+
+          def log(message):
+              print(f"{datetime.now(IST).isoformat()} {message}", flush=True)
+
+          def checkpoint():
+              if not Path("state.json").exists():
+                  return
+              def git(*args):
+                  subprocess.run(["git", *args], check=True, timeout=90)
+              git("add", "state.json")
+              changed = subprocess.run(
+                  ["git", "diff", "--cached", "--quiet"], check=False
+              ).returncode
+              if changed == 1:
+                  git("commit", "-m", "chore: checkpoint alert state [skip ci]")
+              elif changed != 0:
+                  raise RuntimeError("Could not inspect staged state")
+              # Also retry pushing a checkpoint committed on an earlier sweep.
+              git("push", "origin", f"HEAD:{os.environ['BRANCH_NAME']}")
+
+          log("Monitoring enabled: weekdays 09:15–15:30 IST; 30s pause between sweeps")
+          log("Trading settings are read unchanged from config.yaml")
+          try:
+              # Rotate before the hosted-runner limit. A queued backup run
+              # starts another session using the committed tracking state.
+              while time.monotonic() - started < 180 * 60:
+                  now = datetime.now(IST)
+                  minute = now.hour * 60 + now.minute
+                  if now.weekday() >= 5 or minute >= 15 * 60 + 30:
+                      log("Outside weekday market window; monitoring finished")
+                      break
+                  if minute < 9 * 60 + 15:
+                      time.sleep(30)
+                      continue
+
+                  sweeps += 1
+                  log(f"Starting scan/tracking sweep {sweeps}")
+                  try:
+                      result = subprocess.run(
+                          [sys.executable, "-u", "main.py"],
+                          timeout=180, check=False,
+                      )
+                      code = result.returncode
+                  except subprocess.TimeoutExpired:
+                      code = 124
+                      log("Sweep timed out after 180 seconds; will retry")
+                  if code:
+                      failures += 1
+                      consecutive_failures += 1
+                      log(f"Sweep failed with exit code {code}; failure remains visible in logs")
+                  else:
+                      consecutive_failures = 0
+                      log(f"Sweep {sweeps} completed; qualifying alerts handled by main.py")
+
+                  if time.monotonic() - checkpoint_at >= 300:
+                      try:
+                          checkpoint()
+                          checkpoint_at = time.monotonic()
+                      except Exception as exc:
+                          log(f"STATE CHECKPOINT ERROR: {exc}; final persistence will retry")
+
+                  if consecutive_failures >= 5:
+                      raise RuntimeError("Five consecutive scanner failures; check Upstox/Telegram errors above")
+                  # This is polling, not a tick-by-tick WebSocket feed.
+                  time.sleep(30)
+              else:
+                  log("Three-hour session completed; queued backup workflow can take over")
+          finally:
+              checkpoint()
+              log(f"Session summary: sweeps={sweeps}, failed_sweeps={failures}")
+          PY
 
       - name: Upload tracking state
         if: always()
@@ -53,7 +145,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Persist tracking state
+      - name: Persist final tracking state
         if: always()
         env:
           BRANCH_NAME: ${{ github.ref_name }}
@@ -62,17 +154,8 @@ jobs:
             echo "No state.json to persist."
             exit 0
           fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
           git add state.json
-
-          if git diff --cached --quiet; then
-            echo "Tracking state unchanged."
-            exit 0
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update alert state [skip ci]"
           fi
-
-          git commit -m "chore: update alert state [skip ci]"
-          git pull --rebase origin "$BRANCH_NAME"
           git push origin "HEAD:$BRANCH_NAME"
