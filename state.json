@@ -56,7 +56,7 @@
       "status": "OPEN",
       "alerted_at": "2026-12-01T06:48:13.660051+00:00",
       "pricing_version": 2,
-      "last_checked_at": "2026-12-01T08:55:17.703484+00:00",
+      "last_checked_at": "2026-12-01T09:00:36.990359+00:00",
       "last_ltp": 42.45,
       "observed_high": 44.35,
       "observed_low": 42.25
@@ -65,25 +65,25 @@
   "last_index_bias": {
     "Nifty 50": {
       "direction": "BEARISH",
-      "pcr": 0.748,
-      "oi_change_bias": -143614705.0,
-      "spot_change_pct": -0.926,
+      "pcr": 0.752,
+      "oi_change_bias": -141800295.0,
+      "spot_change_pct": -0.826,
       "spot_dir": "BEARISH",
       "opt_dir": "BEARISH"
     },
     "Nifty Bank": {
       "direction": "NEUTRAL",
       "pcr": 0.929,
-      "oi_change_bias": -303060.0,
-      "spot_change_pct": -0.853,
+      "oi_change_bias": -297990.0,
+      "spot_change_pct": -0.735,
       "spot_dir": "BEARISH",
       "opt_dir": "NEUTRAL"
     }
   },
   "history": [],
   "notification_outbox": [],
-  "last_run_started_at": "2026-12-01T08:55:17.345671+00:00",
-  "last_run_completed_at": "2026-12-01T08:55:18.777342+00:00",
+  "last_run_started_at": "2026-12-01T09:00:36.652728+00:00",
+  "last_run_completed_at": "2026-12-01T09:00:38.010940+00:00",
   "last_run_errors": [],
   "last_run_status": "OK"
 }
