@@ -24,26 +24,34 @@
       "spot": 857.25,
       "signal_direction": "BULLISH",
       "index_confirmation": "NEUTRAL",
-      "status": "OPEN",
-      "alerted_at": "2026-11-28T14:54:06.171913+00:00"
+      "status": "INVALID_PRICING",
+      "alerted_at": "2026-11-28T14:54:06.171913+00:00",
+      "resolved_at": "2026-12-01T06:30:36.222240+00:00",
+      "resolution_reason": "Legacy CE target used the put formula; original entry and target retained for audit."
     }
   },
   "last_index_bias": {
     "Nifty 50": {
       "direction": "BEARISH",
-      "pcr": 0.796,
-      "oi_change_bias": -123785155.0,
-      "spot_change_pct": -1.038,
+      "pcr": 0.764,
+      "oi_change_bias": -139809280.0,
+      "spot_change_pct": -1.022,
       "spot_dir": "BEARISH",
       "opt_dir": "BEARISH"
     },
     "Nifty Bank": {
       "direction": "NEUTRAL",
-      "pcr": 0.918,
-      "oi_change_bias": -453630.0,
-      "spot_change_pct": -0.954,
+      "pcr": 0.927,
+      "oi_change_bias": -338670.0,
+      "spot_change_pct": -0.687,
       "spot_dir": "BEARISH",
       "opt_dir": "NEUTRAL"
     }
-  }
+  },
+  "history": [],
+  "notification_outbox": [],
+  "last_run_started_at": "2026-12-01T06:30:36.222199+00:00",
+  "last_run_completed_at": "2026-12-01T06:30:40.000522+00:00",
+  "last_run_errors": [],
+  "last_run_status": "OK"
 }
