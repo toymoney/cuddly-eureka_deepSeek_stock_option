@@ -30,19 +30,19 @@
   },
   "last_index_bias": {
     "Nifty 50": {
-      "direction": "BULLISH",
-      "pcr": 1.248,
-      "oi_change_bias": 150260045.0,
-      "spot_change_pct": 2.122,
-      "spot_dir": "BULLISH",
-      "opt_dir": "BULLISH"
+      "direction": "NEUTRAL",
+      "pcr": 1.234,
+      "oi_change_bias": -4470635.0,
+      "spot_change_pct": -0.745,
+      "spot_dir": "BEARISH",
+      "opt_dir": "NEUTRAL"
     },
     "Nifty Bank": {
       "direction": "NEUTRAL",
-      "pcr": 0.945,
-      "oi_change_bias": 826410.0,
-      "spot_change_pct": 2.77,
-      "spot_dir": "BULLISH",
+      "pcr": 0.949,
+      "oi_change_bias": 4860.0,
+      "spot_change_pct": -0.864,
+      "spot_dir": "BEARISH",
       "opt_dir": "NEUTRAL"
     }
   }
