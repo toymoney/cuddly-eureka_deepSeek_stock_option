@@ -28,30 +28,62 @@
       "alerted_at": "2026-11-28T14:54:06.171913+00:00",
       "resolved_at": "2026-12-01T06:30:36.222240+00:00",
       "resolution_reason": "Legacy CE target used the put formula; original entry and target retained for audit."
+    },
+    "NSE_FO|96544_2027-01-25": {
+      "symbol": "HDFCBANK",
+      "strike": 860.0,
+      "option_type": "CE",
+      "instrument_key": "NSE_FO|96544",
+      "expiry": "2027-01-25",
+      "entry": 44.35,
+      "target": 40.73352557664845,
+      "ltp": 44.35,
+      "theoretical": 40.73352557664845,
+      "gap_pct": -8.15,
+      "iv": 23.19,
+      "delta": 0.617,
+      "gamma": 0.0048,
+      "theta": -0.2745,
+      "vega": 1.305,
+      "rho": 0.7379,
+      "days_to_expiry": 55.13,
+      "years_to_expiry": 0.1509,
+      "oi": 123000.0,
+      "oi_change": 13500.0,
+      "spot": 871.15,
+      "signal_direction": "BEARISH",
+      "index_confirmation": "CONFIRMED",
+      "status": "OPEN",
+      "alerted_at": "2026-12-01T06:48:13.660051+00:00",
+      "pricing_version": 2,
+      "last_checked_at": "2026-12-01T06:53:00.820324+00:00",
+      "last_ltp": 43.7,
+      "observed_high": 44.35,
+      "observed_low": 43.7
     }
   },
   "last_index_bias": {
     "Nifty 50": {
-      "direction": "BEARISH",
-      "pcr": 0.764,
-      "oi_change_bias": -139809280.0,
-      "spot_change_pct": -1.022,
+      "direction": "NEUTRAL",
+      "pcr": 0.851,
+      "oi_change_bias": -99719880.0,
+      "spot_change_pct": -0.613,
       "spot_dir": "BEARISH",
-      "opt_dir": "BEARISH"
+      "opt_dir": "NEUTRAL"
     },
     "Nifty Bank": {
       "direction": "NEUTRAL",
-      "pcr": 0.927,
-      "oi_change_bias": -338670.0,
-      "spot_change_pct": -0.687,
+      "pcr": 0.939,
+      "oi_change_bias": -161790.0,
+      "spot_change_pct": -0.403,
       "spot_dir": "BEARISH",
       "opt_dir": "NEUTRAL"
     }
   },
   "history": [],
   "notification_outbox": [],
-  "last_run_started_at": "2026-12-01T06:30:36.222199+00:00",
-  "last_run_completed_at": "2026-12-01T06:30:40.000522+00:00",
+  "last_run_started_at": "2026-12-01T06:53:00.462966+00:00",
+  "last_run_completed_at": "2026-12-01T06:53:02.016900+00:00",
   "last_run_errors": [],
   "last_run_status": "OK"
 }
