@@ -1,57 +1,92 @@
-# -------------------------------------------------------------------
-# RISK-FREE & DIVIDEND ASSUMPTIONS
-# -------------------------------------------------------------------
-risk_free_rate: 0.065          # 6.5% annualised
-dividend_yield: 0.012          # 1.2% continuous dividend yield (set 0 for indices)
+# ===================================================================
+# NSE OPTION-CHAIN MISPRICING ALERT SYSTEM — CONFIGURATION
+# ===================================================================
+# Informational only — NOT investment advice.
+# All values are editable. Change any number and the next run
+# (or the next 30-second poll in live mode) picks it up.
+# ===================================================================
 
 # -------------------------------------------------------------------
-# GAP DETECTION
+# RISK-FREE & DIVIDEND ASSUMPTIONS  (used in Black-Scholes)
 # -------------------------------------------------------------------
-min_gap_pct: 5.0
-max_bid_ask_spread_pct: 5.0
+risk_free_rate: 0.065          # 6.5% annualised (India 10-yr G-sec proxy)
+dividend_yield: 0.012          # 1.2% continuous dividend yield
+                               #   → set 0 for indices (Nifty 50 / Bank Nifty)
+                               #   → for stocks, use the stock's actual yield
+
+# -------------------------------------------------------------------
+# GAP DETECTION  (BUY-only: only positive gaps trigger alerts)
+# -------------------------------------------------------------------
+min_gap_pct: 5.0               # minimum |gap| % to fire an alert
+                               #   gap = (theoretical − LTP) / LTP × 100
+                               #   BUY signals only when gap ≥ +5.0 %
+max_bid_ask_spread_pct: 5.0    # spread > 5% of mid ⇒ illiquid, skip strike
 
 # -------------------------------------------------------------------
 # STRIKE SELECTION  (ATM ± N)
 # -------------------------------------------------------------------
-atm_strikes_each_side: 1
+atm_strikes_each_side: 1       # 1 ⇒ ATM, ATM+1, ATM−1 (three strikes total)
+                               # 2 ⇒ ATM, ±1, ±2 (five strikes total)
+                               # Only these strikes are priced & scanned
 
 # -------------------------------------------------------------------
-# INDEX CROSS-VERIFICATION
+# INDEX CROSS-VERIFICATION  (Nifty 50 + Bank Nifty)
 # -------------------------------------------------------------------
-index_spot_move_threshold_pct: 0.2
-index_pcr_bullish: 1.2
-index_pcr_bearish: 0.8
+index_spot_move_threshold_pct: 0.2   # spot move > 0.2 % ⇒ directional
+index_pcr_bullish: 1.2               # PCR > 1.2 + OI build-up ⇒ BULLISH
+index_pcr_bearish: 0.8               # PCR < 0.8 + OI build-up ⇒ BEARISH
 
 # -------------------------------------------------------------------
 # REVERSE-TRADE (PAPER) HEURISTIC
 # -------------------------------------------------------------------
-reverse_trade_min_delta: 0.15
-reverse_trade_max_days: 3.0
+reverse_trade_min_delta: 0.15        # |delta| below this ⇒ target unlikely
+reverse_trade_max_days: 3.0          # days to expiry below this ⇒ time-decay risk
 
 # -------------------------------------------------------------------
-# LIVE / COOLDOWN / EXPIRY
+# LIVE BEHAVIOUR  (read by live_runner.py and main.py)
 # -------------------------------------------------------------------
-live_poll_interval_seconds: 30      # how often live_runner scans
-alert_cooldown_minutes: 30          # same strike+type cannot re-alert within this window
-alert_max_age_hours: 6              # OPEN alerts older than this become EXPIRED
+live_poll_interval_seconds: 30       # how often live_runner re-scans
+                                     #   30 s ≈ 12 scans per 6-hour session window
+                                     #   keep ≥ 15 to stay well inside API limits
+alert_cooldown_minutes: 30           # same strike+type cannot re-alert within
+                                     #   this window; other strikes can still alert
+alert_max_age_hours: 6               # OPEN alerts older than this become EXPIRED
+                                     #   → prevents alerts getting permanently stuck
+                                     #   → a fresh signal can fire the next scan
 
 # -------------------------------------------------------------------
 # INSTRUMENTS
 # -------------------------------------------------------------------
 indices:
-  # Nifty 50 still has weekly expiry → current_week is valid.
+  # Nifty 50 still has weekly expiry ⇒ current_week is valid
   - name: "Nifty 50"
     instrument_key: "NSE_INDEX|Nifty 50"
     expiry_keyword: "current_week"
 
   # Bank Nifty weekly contracts were discontinued in Nov 2024.
-  # It has monthly expiries only → current_week returns an EMPTY chain.
+  # It has monthly expiries only ⇒ current_week returns an EMPTY chain
+  # (this was the "list index out of range" error).
   - name: "Nifty Bank"
     instrument_key: "NSE_INDEX|Nifty Bank"
     expiry_keyword: "current_month"
 
 stocks:
+  # Each entry is scanned independently for BUY signals.
+  # Only ATM ± atm_strikes_each_side strikes are examined.
   - symbol: "HDFCBANK"
     instrument_key: "NSE_EQ|INE040A01034"
-    index: "Nifty 50"
+    index: "Nifty 50"                # which index confirms this stock's signals
     expiry_keywords: ["current_month", "next_month"]
+
+  # Add more stocks below exactly like the HDFCBANK block above.
+  # Each stock gets its own cooldown and its own BUY alerts.
+  #
+  # - symbol: "RELIANCE"
+  #   instrument_key: "NSE_EQ|INE002A01018"
+  #   index: "Nifty 50"
+  #   expiry_keywords: ["current_month", "next_month"]
+  #
+  # - symbol: "ICICIBANK"
+  #   instrument_key: "NSE_EQ|INE090A01021"
+  #   index: "Nifty 50"
+  #   expiry_keywords: ["current_month", "next_month"]
