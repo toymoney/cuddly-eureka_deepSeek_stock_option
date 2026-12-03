@@ -14,7 +14,8 @@ import os
 import json
 import math
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
+from html import escape
 from pathlib import Path
 
 import requests
@@ -33,6 +34,9 @@ def load_config() -> dict:
 CFG = load_config()
 UPSTOX_BASE   = "https://api.upstox.com"
 TELEGRAM_BASE = "https://api.telegram.org/bot"
+IST = timezone(timedelta(hours=5, minutes=30))
+STOCK_ROLLOVER_DAYS = 6
+CONTRACT_CACHE = {}
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +63,51 @@ def upstox_get(path: str, params: dict | None = None) -> dict:
 def fetch_option_chain(instrument_key: str, expiry: str) -> dict:
     return upstox_get("/v2/option/chain",
                       {"instrument_key": instrument_key, "expiry_date": expiry})
+
+
+def listed_expiries(instrument_key: str) -> tuple[date, ...]:
+    now = time.monotonic()
+    cached = CONTRACT_CACHE.get(instrument_key)
+    if cached and now < cached[0]:
+        return cached[1]
+
+    response = upstox_get("/v2/option/contract", {"instrument_key": instrument_key})
+    expiries = tuple(sorted({
+        date.fromisoformat(contract["expiry"])
+        for contract in response.get("data") or []
+    }))
+    if not expiries:
+        raise ValueError(f"no listed expiries for {instrument_key}")
+    CONTRACT_CACHE[instrument_key] = (now + 300, expiries)
+    return expiries
+
+
+def stock_expiry(expiries: tuple[date, ...], today: date) -> date:
+    current_month = (today.year, today.month)
+    next_month_date = today.replace(day=28) + timedelta(days=4)
+    next_month = (next_month_date.year, next_month_date.month)
+
+    current = max((expiry for expiry in expiries
+                   if (expiry.year, expiry.month) == current_month), default=None)
+    if current and (current - today).days > STOCK_ROLLOVER_DAYS:
+        return current
+
+    following = max((expiry for expiry in expiries
+                     if (expiry.year, expiry.month) == next_month), default=None)
+    if following is None:
+        raise ValueError(f"next-month expiry is missing for {next_month_date:%b %Y}")
+    return following
+
+
+def fetch_dated_chain(instrument_key: str, expiry: date) -> dict:
+    expiry_str = expiry.isoformat()
+    chain = fetch_option_chain(instrument_key, expiry_str)
+    rows = chain.get("data")
+    if not rows:
+        raise ValueError(f"empty chain for {instrument_key} ({expiry_str})")
+    if any(row.get("expiry") != expiry_str for row in rows):
+        raise ValueError(f"chain expiry mismatch for {instrument_key} ({expiry_str})")
+    return chain
 
 
 def fetch_spot_quote(instrument_key: str) -> dict:
@@ -202,10 +251,18 @@ def send_telegram(text: str, max_retries: int = 5):
     raise RuntimeError(f"Telegram failed after {max_retries} retries")
 
 
+def format_contract(a: dict) -> str:
+    expiry = date.fromisoformat(a["expiry"])
+    return (f"{a['symbol']} | Strike: {a['strike']} | Type: {a['option_type']}\n"
+            f"Expiry: {expiry:%d %b %Y} | Instrument: {a['instrument_key']}")
+
+
 def format_alert(a: dict) -> str:
+    scan_time = datetime.fromisoformat(a["alerted_at"]).astimezone(IST)
     return (
         f"<b>DEEPSEEK ALERT — BUY SIGNAL</b>\n"
-        f"Symbol: {a['symbol']} | Strike: {a['strike']} | Type: {a['option_type']}\n"
+        f"{format_contract(a)}\n"
+        f"Scan time: {scan_time:%d %b %Y %H:%M:%S} IST\n"
         f"BUY at LTP: {a['ltp']:.2f} | Fair value: {a['theoretical']:.2f} | Gap: +{a['gap_pct']:.2f}%\n"
         f"IV: {a['iv']:.2f}% | Delta: {a['delta']:.4f} | Gamma: {a['gamma']:.6f}\n"
         f"Theta: {a['theta']:.4f} | Vega: {a['vega']:.4f} | Rho: {a['rho']:.4f}\n"
@@ -231,14 +288,11 @@ def save_state(state: dict):
         json.dump(state, f, indent=2, default=str)
 
 
-def is_on_cooldown(state: dict, symbol: str, strike: float,
-                   option_type: str) -> bool:
-    """True if this exact strike+type alerted within cooldown window."""
+def is_on_cooldown(state: dict, instrument_key: str, expiry: str) -> bool:
     cooldown = timedelta(minutes=CFG.get("alert_cooldown_minutes", 30))
     now = datetime.now(timezone.utc)
     for a in state["alerts"].values():
-        if (a["symbol"] == symbol and a["strike"] == strike
-                and a["option_type"] == option_type):
+        if a["instrument_key"] == instrument_key and a["expiry"] == expiry:
             try:
                 alerted = datetime.fromisoformat(a["alerted_at"])
             except Exception:
@@ -266,7 +320,7 @@ def check_outcomes(state: dict):
                 alert["resolved_at"] = now.isoformat()
                 send_telegram(
                     f"<b>DEEPSEEK ALERT — EXPIRED</b>\n"
-                    f"{alert['symbol']} {alert['strike']} {alert['option_type']} "
+                    f"{format_contract(alert)}\n"
                     f"did not reach target within {CFG.get('alert_max_age_hours', 6)}h.\n"
                     f"Entry {alert['entry']:.2f} → Target {alert['target']:.2f} (not hit)"
                 )
@@ -287,7 +341,7 @@ def check_outcomes(state: dict):
             alert["resolved_at"] = now.isoformat()
             send_telegram(
                 f"<b>DEEPSEEK ALERT — TARGET HIT</b>\n"
-                f"{alert['symbol']} {alert['strike']} {alert['option_type']} "
+                f"{format_contract(alert)}\n"
                 f"reached {alert['target']:.2f} (LTP {current_ltp:.2f})\n"
                 f"Entry {alert['entry']:.2f} → Target {alert['target']:.2f} ✅"
             )
@@ -302,7 +356,7 @@ def maybe_send_reverse_trade(alert: dict):
         send_telegram(
             f"<b>DEEPSEEK ALERT — PAPER REVERSE TRADE</b>\n"
             f"Paper only — not a real order.\n"
-            f"{alert['symbol']} {alert['strike']} {alert['option_type']}\n"
+            f"{format_contract(alert)}\n"
             f"Reason: Delta {delta:.4f} + {days:.1f} days left — target unlikely.\n"
             f"Suggested entry: {alert['ltp']:.2f} | Exit: {alert['target']:.2f}\n"
             f"Time-based exit signal (not a stop-loss)."
@@ -316,16 +370,17 @@ def main():
     state = load_state()
     now_utc = datetime.now(timezone.utc)
     errors = []
+    today = now_utc.astimezone(IST).date()
 
     # --- index bias ---
     index_bias = {}
     for idx in CFG["indices"]:
         try:
-            chain = fetch_option_chain(idx["instrument_key"], idx["expiry_keyword"])
-            if not chain.get("data"):
-                raise ValueError(f"empty chain for {idx['instrument_key']} "
-                                 f"({idx['expiry_keyword']})")
-            spot = chain["data"][0]["underlying_spot_price"]
+            expiries = listed_expiries(idx["instrument_key"])
+            expiry = min((day for day in expiries if day >= today), default=None)
+            if expiry is None:
+                raise ValueError("no active index expiry")
+            chain = fetch_dated_chain(idx["instrument_key"], expiry)
             try:
                 q = fetch_spot_quote(idx["instrument_key"])
                 change_pct = ((q["ltp"] - q["prev_close"]) / q["prev_close"]) * 100
@@ -341,103 +396,100 @@ def main():
     # --- stocks ---
     for stock in CFG["stocks"]:
         candidates = []
-        for expiry_kw in stock["expiry_keywords"]:
-            try:
-                chain = fetch_option_chain(stock["instrument_key"], expiry_kw)
-            except Exception as e:
-                errors.append(f"{stock['symbol']} {expiry_kw}: {e}")
+        try:
+            expiries = listed_expiries(stock["instrument_key"])
+            expiry = stock_expiry(expiries, today)
+            chain = fetch_dated_chain(stock["instrument_key"], expiry)
+        except Exception as e:
+            errors.append(f"{stock['symbol']}: {e}")
+            continue
+
+        spot = chain["data"][0]["underlying_spot_price"]
+        expiry_str = expiry.isoformat()
+        expiry_dt = datetime.strptime(expiry_str, "%Y-%m-%d").replace(
+            hour=15, minute=30,
+            tzinfo=IST)
+        days_to_exp = (expiry_dt - now_utc).total_seconds() / 86400
+        years_to_exp = days_to_exp / 365.25
+
+        atm_strikes = get_atm_strikes(chain, spot,
+                                      CFG.get("atm_strikes_each_side", 1))
+
+        for row in chain["data"]:
+            strike = row["strike_price"]
+            if strike not in atm_strikes:
                 continue
-            if not chain.get("data"):
-                continue
+            for side, opt_type, pricing_type in (("call_options", "CE", "call"),
+                                               ("put_options", "PE", "put")):
+                opt = row[side]
+                md = opt["market_data"]
+                greeks = opt["option_greeks"]
 
-            spot = chain["data"][0]["underlying_spot_price"]
-            expiry_str = chain["data"][0]["expiry"]
-            expiry_dt = datetime.strptime(expiry_str, "%Y-%m-%d").replace(
-                hour=15, minute=30,
-                tzinfo=timezone(timedelta(hours=5, minutes=30)))
-            days_to_exp = (expiry_dt - now_utc).total_seconds() / 86400
-            years_to_exp = days_to_exp / 365.25
-
-            atm_strikes = get_atm_strikes(chain, spot,
-                                          CFG.get("atm_strikes_each_side", 1))
-
-            for row in chain["data"]:
-                strike = row["strike_price"]
-                if strike not in atm_strikes:
+                if not is_liquid(md):
                     continue
-                for side, opt_type in (("call_options", "CE"),
-                                       ("put_options", "PE")):
-                    opt = row[side]
-                    md = opt["market_data"]
-                    greeks = opt["option_greeks"]
+                ltp = md["ltp"]
+                if ltp <= 0:
+                    continue
+                iv = greeks.get("iv", 0)
+                if iv <= 0:
+                    continue
 
-                    if not is_liquid(md):
-                        continue
-                    ltp = md["ltp"]
-                    if ltp <= 0:
-                        continue
-                    iv = greeks.get("iv", 0)
-                    if iv <= 0:
-                        continue
+                fair, rho, _ = compute_fair_value_and_rho(
+                    spot, strike, expiry_dt, iv, pricing_type)
+                gap_pct = ((fair - ltp) / ltp) * 100
 
-                    fair, rho, _ = compute_fair_value_and_rho(
-                        spot, strike, expiry_dt, iv, opt_type.lower())
-                    gap_pct = ((fair - ltp) / ltp) * 100
+                # ── BUY-ONLY FILTER ──────────────────────────────────
+                # Only undervalued options (fair > LTP) are BUY
+                # candidates.  Overvalued options (gap <= 0) would
+                # require selling to profit — skip them entirely.
+                if gap_pct <= 0:
+                    continue
+                # ────────────────────────────────────────────────────
 
-                    # ── BUY-ONLY FILTER ──────────────────────────────────
-                    # Only undervalued options (fair > LTP) are BUY
-                    # candidates.  Overvalued options (gap <= 0) would
-                    # require selling to profit — skip them entirely.
-                    if gap_pct <= 0:
-                        continue
-                    # ────────────────────────────────────────────────────
+                if abs(gap_pct) < CFG["min_gap_pct"]:
+                    continue
 
-                    if abs(gap_pct) < CFG["min_gap_pct"]:
-                        continue
+                signal_dir = "BULLISH" if opt_type == "CE" else "BEARISH"
 
-                    signal_dir = "BULLISH" if opt_type == "CE" else "BEARISH"
+                idx = index_bias.get(stock.get("index", "Nifty 50"))
+                if idx is None:
+                    confirmation = "UNAVAILABLE"
+                elif idx["direction"] == signal_dir:
+                    confirmation = "CONFIRMED"
+                elif idx["direction"] == "NEUTRAL":
+                    confirmation = "NEUTRAL"
+                else:
+                    print(f"  CONFLICT {stock['symbol']} {strike} {opt_type}")
+                    continue
 
-                    idx_bias = index_bias.get(stock.get("index", "Nifty 50"),
-                                              {"direction": "NEUTRAL"})
-                    idx_dir = idx_bias["direction"]
-                    if idx_dir == signal_dir or idx_dir == "NEUTRAL":
-                        confirmation = "CONFIRMED" if idx_dir == signal_dir else "NEUTRAL"
-                    else:
-                        print(f"  CONFLICT {stock['symbol']} {strike} {opt_type}")
-                        continue
+                if is_on_cooldown(state, opt["instrument_key"], expiry_str):
+                    continue
 
-                    # cooldown: same strike+type cannot re-alert too soon
-                    if is_on_cooldown(state, stock["symbol"], strike, opt_type):
-                        continue
-
-                    candidates.append({
-                        "symbol": stock["symbol"],
-                        "strike": strike,
-                        "option_type": opt_type,
-                        "instrument_key": opt["instrument_key"],
-                        "expiry": expiry_str,
-                        "entry": ltp, "target": fair,
-                        "ltp": ltp, "theoretical": fair,
-                        "gap_pct": round(gap_pct, 2),
-                        "iv": round(iv, 2),
-                        "delta": round(greeks.get("delta", 0), 4),
-                        "gamma": round(greeks.get("gamma", 0), 6),
-                        "theta": round(greeks.get("theta", 0), 4),
-                        "vega":  round(greeks.get("vega", 0), 4),
-                        "rho":   round(rho, 4),
-                        "days_to_expiry":  round(days_to_exp, 2),
-                        "years_to_expiry": round(years_to_exp, 4),
-                        "oi": md.get("oi", 0),
-                        "oi_change": md.get("oi", 0) - md.get("prev_oi", md.get("oi", 0)),
-                        "spot": spot,
-                        "signal_direction": signal_dir,
-                        "index_confirmation": confirmation,
-                        "status": "OPEN",
-                        "alerted_at": now_utc.isoformat(),
-                    })
-
-            if candidates:
-                break
+                candidates.append({
+                    "symbol": stock["symbol"],
+                    "strike": strike,
+                    "option_type": opt_type,
+                    "instrument_key": opt["instrument_key"],
+                    "expiry": expiry_str,
+                    "entry": ltp, "target": fair,
+                    "ltp": ltp, "theoretical": fair,
+                    "gap_pct": round(gap_pct, 2),
+                    "iv": round(iv, 2),
+                    "delta": round(greeks.get("delta", 0), 4),
+                    "gamma": round(greeks.get("gamma", 0), 6),
+                    "theta": round(greeks.get("theta", 0), 4),
+                    "vega":  round(greeks.get("vega", 0), 4),
+                    "rho":   round(rho, 4),
+                    "days_to_expiry":  round(days_to_exp, 2),
+                    "years_to_expiry": round(years_to_exp, 4),
+                    "oi": md.get("oi", 0),
+                    "oi_change": md.get("oi", 0) - md.get("prev_oi", md.get("oi", 0)),
+                    "spot": spot,
+                    "signal_direction": signal_dir,
+                    "index_confirmation": confirmation,
+                    "status": "OPEN",
+                    "alerted_at": now_utc.isoformat(),
+                })
 
         if not candidates:
             continue
@@ -457,7 +509,7 @@ def main():
 
     if errors:
         send_telegram("<b>DEEPSEEK ALERT — SYSTEM ERRORS</b>\n"
-                      + "\n".join(errors[:5]))
+                      + "\n".join(escape(error) for error in errors[:5]))
 
 
 if __name__ == "__main__":
