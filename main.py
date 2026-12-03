@@ -10,6 +10,7 @@ Informational only — NOT investment advice.
 * Designed to be called repeatedly by live_runner.py every 30s.
 """
 
+import gzip
 import os
 import json
 import math
@@ -37,6 +38,10 @@ TELEGRAM_BASE = "https://api.telegram.org/bot"
 IST = timezone(timedelta(hours=5, minutes=30))
 STOCK_ROLLOVER_DAYS = 6
 CONTRACT_CACHE = {}
+NSE_INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz"
+NSE_STOCK_CACHE = None
+NEXT_CHAIN_REQUEST = 0.0
+CHAIN_REQUEST_INTERVAL = 1.1
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +66,11 @@ def upstox_get(path: str, params: dict | None = None) -> dict:
 
 
 def fetch_option_chain(instrument_key: str, expiry: str) -> dict:
+    global NEXT_CHAIN_REQUEST
+    delay = NEXT_CHAIN_REQUEST - time.monotonic()
+    if delay > 0:
+        time.sleep(delay)
+    NEXT_CHAIN_REQUEST = time.monotonic() + CHAIN_REQUEST_INTERVAL
     return upstox_get("/v2/option/chain",
                       {"instrument_key": instrument_key, "expiry_date": expiry})
 
@@ -82,7 +92,51 @@ def listed_expiries(instrument_key: str) -> tuple[date, ...]:
     return expiries
 
 
-def stock_expiry(expiries: tuple[date, ...], today: date) -> date:
+def nse_option_stocks(today: date) -> list[dict]:
+    global NSE_STOCK_CACHE
+    if NSE_STOCK_CACHE and NSE_STOCK_CACHE[0] == today:
+        return NSE_STOCK_CACHE[1]
+
+    response = requests.get(NSE_INSTRUMENTS_URL, timeout=30)
+    response.raise_for_status()
+    payload = response.content
+    if payload.startswith(b"\x1f\x8b"):
+        payload = gzip.decompress(payload)
+
+    stocks = {}
+    for row in json.loads(payload):
+        if (row.get("segment") != "NSE_FO"
+                or row.get("instrument_type") not in ("CE", "PE")
+                or row.get("underlying_type") != "EQUITY"):
+            continue
+        key = row.get("underlying_key") or ""
+        symbol = row.get("underlying_symbol")
+        timestamp = row.get("expiry")
+        if not key.startswith("NSE_EQ|") or not symbol or not timestamp:
+            continue
+        expiry = datetime.fromtimestamp(timestamp / 1000, IST).date()
+        if expiry < today:
+            continue
+        stock = stocks.setdefault(key, {
+            "symbol": symbol, "instrument_key": key, "expiries": set(),
+        })
+        stock["expiries"].add(expiry)
+
+    if not stocks:
+        raise ValueError("Upstox NSE instrument file has no active stock options")
+
+    for configured in CFG.get("stocks", []):
+        stock = stocks.get(configured["instrument_key"])
+        if stock and configured.get("index"):
+            stock["index"] = configured["index"]
+
+    universe = sorted(stocks.values(), key=lambda stock: stock["symbol"])
+    NSE_STOCK_CACHE = (today, universe)
+    print(f"Loaded {len(universe)} NSE stock-option underlyings from Upstox", flush=True)
+    return universe
+
+
+def stock_expiry(expiries, today: date) -> date:
     current_month = (today.year, today.month)
     next_month_date = today.replace(day=28) + timedelta(days=4)
     next_month = (next_month_date.year, next_month_date.month)
@@ -175,8 +229,9 @@ def get_atm_strikes(chain_data: dict, spot: float, n_up_down: int = 1) -> set:
 # LIQUIDITY
 # ---------------------------------------------------------------------------
 def is_liquid(market_data: dict) -> bool:
-    volume = market_data.get("volume", 0)
-    bid, ask = market_data.get("bid_price", 0), market_data.get("ask_price", 0)
+    volume = market_data.get("volume") or 0
+    bid = market_data.get("bid_price") or 0
+    ask = market_data.get("ask_price") or 0
     if volume > 0:
         return True
     if bid <= 0 or ask <= 0:
@@ -394,22 +449,34 @@ def main():
     state["last_index_bias"] = index_bias
 
     # --- stocks ---
-    for stock in CFG["stocks"]:
+    try:
+        stocks = nse_option_stocks(today)
+    except Exception as e:
+        errors.append(f"NSE stock universe: {e}")
+        stocks = []
+    print(f"Scanning {len(stocks)} NSE stock-option underlyings", flush=True)
+    chains_loaded = 0
+    buy_alerts = 0
+    for stock in stocks:
         candidates = []
         try:
-            expiries = listed_expiries(stock["instrument_key"])
-            expiry = stock_expiry(expiries, today)
+            expiry = stock_expiry(stock["expiries"], today)
             chain = fetch_dated_chain(stock["instrument_key"], expiry)
         except Exception as e:
             errors.append(f"{stock['symbol']}: {e}")
             continue
 
-        spot = chain["data"][0]["underlying_spot_price"]
+        chains_loaded += 1
+        quoted_at = datetime.now(timezone.utc)
+        spot = chain["data"][0].get("underlying_spot_price")
+        if not spot or spot <= 0:
+            errors.append(f"{stock['symbol']}: missing underlying spot price")
+            continue
         expiry_str = expiry.isoformat()
         expiry_dt = datetime.strptime(expiry_str, "%Y-%m-%d").replace(
             hour=15, minute=30,
             tzinfo=IST)
-        days_to_exp = (expiry_dt - now_utc).total_seconds() / 86400
+        days_to_exp = (expiry_dt - quoted_at).total_seconds() / 86400
         years_to_exp = days_to_exp / 365.25
 
         atm_strikes = get_atm_strikes(chain, spot,
@@ -421,16 +488,18 @@ def main():
                 continue
             for side, opt_type, pricing_type in (("call_options", "CE", "call"),
                                                ("put_options", "PE", "put")):
-                opt = row[side]
-                md = opt["market_data"]
-                greeks = opt["option_greeks"]
+                opt = row.get(side) or {}
+                md = opt.get("market_data") or {}
+                greeks = opt.get("option_greeks") or {}
+                if not opt.get("instrument_key"):
+                    continue
 
                 if not is_liquid(md):
                     continue
-                ltp = md["ltp"]
+                ltp = md.get("ltp") or 0
                 if ltp <= 0:
                     continue
-                iv = greeks.get("iv", 0)
+                iv = greeks.get("iv") or 0
                 if iv <= 0:
                     continue
 
@@ -465,6 +534,8 @@ def main():
                 if is_on_cooldown(state, opt["instrument_key"], expiry_str):
                     continue
 
+                oi = md.get("oi") or 0
+                prev_oi = md.get("prev_oi")
                 candidates.append({
                     "symbol": stock["symbol"],
                     "strike": strike,
@@ -475,20 +546,20 @@ def main():
                     "ltp": ltp, "theoretical": fair,
                     "gap_pct": round(gap_pct, 2),
                     "iv": round(iv, 2),
-                    "delta": round(greeks.get("delta", 0), 4),
-                    "gamma": round(greeks.get("gamma", 0), 6),
-                    "theta": round(greeks.get("theta", 0), 4),
-                    "vega":  round(greeks.get("vega", 0), 4),
+                    "delta": round(greeks.get("delta") or 0, 4),
+                    "gamma": round(greeks.get("gamma") or 0, 6),
+                    "theta": round(greeks.get("theta") or 0, 4),
+                    "vega":  round(greeks.get("vega") or 0, 4),
                     "rho":   round(rho, 4),
                     "days_to_expiry":  round(days_to_exp, 2),
                     "years_to_expiry": round(years_to_exp, 4),
-                    "oi": md.get("oi", 0),
-                    "oi_change": md.get("oi", 0) - md.get("prev_oi", md.get("oi", 0)),
+                    "oi": oi,
+                    "oi_change": oi - prev_oi if prev_oi is not None else 0,
                     "spot": spot,
                     "signal_direction": signal_dir,
                     "index_confirmation": confirmation,
                     "status": "OPEN",
-                    "alerted_at": now_utc.isoformat(),
+                    "alerted_at": quoted_at.isoformat(),
                 })
 
         if not candidates:
@@ -499,9 +570,13 @@ def main():
         best = candidates[0]
         alert_key = f"{best['instrument_key']}_{best['expiry']}_{best['option_type']}"
         send_telegram(format_alert(best))
+        buy_alerts += 1
         state["alerts"][alert_key] = best
         time.sleep(1.2)
         maybe_send_reverse_trade(best)
+
+    print(f"Scan complete: {chains_loaded}/{len(stocks)} stock chains loaded, "
+          f"{buy_alerts} BUY alerts, {len(errors)} errors", flush=True)
 
     # outcomes + expiry
     check_outcomes(state)
