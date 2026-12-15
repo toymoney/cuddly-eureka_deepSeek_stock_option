@@ -23,6 +23,19 @@ USE_ALL_UNDERLYINGS = (
     os.getenv("USE_ALL_NSE_OPTION_UNDERLYINGS", "false").lower() == "true"
 )
 
+# Liquidity filters (skip stale/illiquid contracts)
+MIN_BID_ASK_SPREAD_PCT = float(os.getenv("MIN_BID_ASK_SPREAD_PCT", "0.10"))
+MIN_VOLUME = float(os.getenv("MIN_VOLUME", "100"))
+MIN_OI = float(os.getenv("MIN_OI", "1000"))
+
+# Concurrency
+MAX_WORKERS = int(os.getenv("MAX_WORKERS", "8"))
+
+# Heston/Bates numerical integration params for live monitor
+# (lower than calibration defaults for speed)
+HESTON_U_MAX = float(os.getenv("HESTON_U_MAX", "60.0"))
+HESTON_N_U = int(os.getenv("HESTON_N_U", "200"))
+
 # Default ensemble weights (overridden by state file if it exists)
 DEFAULT_WEIGHTS = {
     "bs": float(os.getenv("WEIGHT_BS", "0.15")),
@@ -47,7 +60,6 @@ ENSEMBLE_WEIGHTS = f"{STATE_DIR}/ensemble_weights.json"
 UNDERLYINGS_CACHE = f"{STATE_DIR}/underlyings.json"
 
 # Default model parameters (used if calibration file is absent)
-# Heston: (v0, kappa, theta, sigma, rho)
 DEFAULT_HESTON = {
     "v0": 0.04,
     "kappa": 2.0,
@@ -56,18 +68,12 @@ DEFAULT_HESTON = {
     "rho": -0.7,
 }
 
-# Merton: (lam, mu_j, sigma_j)
 DEFAULT_MERTON = {
     "lam": 0.1,
     "mu_j": -0.1,
     "sigma_j": 0.15,
 }
 
-# Bates: Heston + Merton
-DEFAULT_BATES = {
-    **DEFAULT_HESTON,
-    **DEFAULT_MERTON,
-}
+DEFAULT_BATES = {**DEFAULT_HESTON, **DEFAULT_MERTON}
 
-# MMAR Hurst default (0.5 = Brownian baseline)
 DEFAULT_HURST = 0.5
