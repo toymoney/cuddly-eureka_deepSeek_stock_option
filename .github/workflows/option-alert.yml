@@ -1,58 +1,63 @@
-name: NSE Option Alert — Live
+name: NSE Option Chain Alert
 
 on:
   schedule:
-    # 03:45 UTC = 09:15 IST.  Start once at market open, then loop
-    # internally for the whole session (max 6 h GitHub runner limit).
-    - cron: "45 3 * * 1-5"
+    # 03:00-09:55 UTC = 08:30-15:25 IST.
+    # monitor.py enforces 09:05 start and 15:15 cutoff.
+    - cron: "*/5 3-9 * * 1-5"
+
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-option-alert
+  cancel-in-progress: false
+
 jobs:
-  live-alert:
+  monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 375          # 6 h 15 m — hard cap by GitHub
-    permissions:
-      contents: write
+    timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytz
+        run: pip install -r requirements.txt
 
-      - name: Restore state
-        uses: actions/cache/restore@v4
-        with:
-          path: state.json
-          key: option-alert-live-${{ github.run_id }}
-          restore-keys: option-alert-live-
-
-      - name: Run live monitor
+      - name: Run monitor
         env:
           UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python live_runner.py
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RISK_FREE_RATE: "0.065"
+          MIN_PRICE_DIFF_PCT: "0.10"
+          SHADOW_SL_PCT: "0.10"
+          USE_ALL_NSE_OPTION_UNDERLYINGS: "false"
+          WEIGHT_BS: "0.15"
+          WEIGHT_HESTON: "0.25"
+          WEIGHT_MERTON: "0.20"
+          WEIGHT_BATES: "0.25"
+          WEIGHT_MMAR: "0.15"
+          DOTS_THRESHOLD: "0.005"
+        run: python monitor.py
 
-      - name: Save state
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: state.json
-          key: option-alert-live-${{ github.run_id }}
-
-      - name: Commit state
-        if: always()
+      - name: Persist state
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          if [ -f state.json ]; then
-            git add state.json
-            git diff --quiet && git diff --staged --quiet || \
-              git commit -m "chore: live state [skip ci]"
-            git push || true
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add state/ || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Update shadow trade state [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push
           fi
