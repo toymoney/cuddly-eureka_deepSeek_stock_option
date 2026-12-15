@@ -18,7 +18,7 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -49,14 +49,23 @@ jobs:
           WEIGHT_BATES: "0.25"
           WEIGHT_MMAR: "0.15"
           DOTS_THRESHOLD: "0.005"
+          MIN_BID_ASK_SPREAD_PCT: "0.10"
+          MIN_VOLUME: "100"
+          MIN_OI: "1000"
+          MAX_WORKERS: "8"
+          HESTON_U_MAX: "60.0"
+          HESTON_N_U: "200"
         run: python monitor.py
+        timeout-minutes: 18
 
       - name: Persist state
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add state/ || true
-          if ! git diff --cached --quiet; then
+          if git diff --cached --quiet; then
+            echo "No state change; skipping commit."
+          else
             git commit -m "Update shadow trade state [skip ci]"
             git pull --rebase origin "${GITHUB_REF_NAME}" || true
             git push
