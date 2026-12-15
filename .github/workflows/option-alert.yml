@@ -42,7 +42,7 @@ jobs:
           RISK_FREE_RATE: "0.065"
           MIN_PRICE_DIFF_PCT: "0.10"
           SHADOW_SL_PCT: "0.10"
-          USE_ALL_NSE_OPTION_UNDERLYINGS: "false"
+          USE_ALL_NSE_OPTION_UNDERLYINGS: "true"
           WEIGHT_BS: "0.15"
           WEIGHT_HESTON: "0.25"
           WEIGHT_MERTON: "0.20"
