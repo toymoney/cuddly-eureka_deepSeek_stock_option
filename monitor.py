@@ -402,4 +402,64 @@ def send_eod_summary(state: dict) -> None:
         f"NSE option alert summary {today}",
         f"Alerts sent: {len(trades)}",
         f"HIT_TARGET: {counts.get('HIT_TARGET', 0)}",
-        f"HIT_SL: {counts.get('
+        f"HIT_SL: {counts.get('HIT_SL', 0)}",
+        f"OPEN: {counts.get('OPEN', 0)}",
+        "",
+    ]
+    summary.extend(details if details else ["No alerts today."])
+
+    send_telegram("\n".join(summary))
+
+
+# ------------------------------------------------------------
+# Entry point
+# ------------------------------------------------------------
+def main() -> None:
+    now = datetime.now()
+    if now.weekday() >= 5:
+        return
+
+    t = now.time()
+    if t < dtime(*MARKET_OPEN):
+        return
+
+    state = load_alerts_state()
+
+    if t >= dtime(*MARKET_CLOSE):
+        update_open_trades(state)
+        today = now.date().isoformat()
+        if state.get("last_eod_summary_date") != today:
+            send_eod_summary(state)
+            state["last_eod_summary_date"] = today
+        save_alerts_state(state)
+        return
+
+    heston_params = load_heston_params()
+    merton_params = load_merton_params()
+    bates_params = load_bates_params()
+    weights = load_ensemble_weights()
+
+    update_open_trades(state)
+
+    today = now.date()
+    underlyings = load_underlyings()
+
+    for underlying in underlyings:
+        try:
+            process_underlying(
+                underlying=underlying,
+                state=state,
+                today=today,
+                heston_params=heston_params,
+                merton_params=merton_params,
+                bates_params=bates_params,
+                weights=weights,
+            )
+        except Exception as exc:
+            print(f"Error on {underlying.get('name')}: {exc}")
+
+    save_alerts_state(state)
+
+
+if __name__ == "__main__":
+    main()
