@@ -1,36 +1,37 @@
 #!/usr/bin/env python3
 """
-NSE option-chain underpricing monitor.
+NSE option-chain underpricing monitor — full universe edition.
 
-Pipeline per underlying:
-  1. Fetch option chain from Upstox.
-  2. Select ATM and ATM +/- 1 strikes.
-  3. For each strike and side (CE/PE):
-       a. Compute DOTS-adjusted spot.
-       b. Price with BS, Heston, Merton, Bates, MMAR surrogate.
-       c. Combine via ensemble weights.
-       d. If ensemble_price >= LTP * (1 + MIN_PRICE_DIFF_PCT):
-            send Telegram alert, create shadow trade.
-  4. Track open shadow trades against live LTP.
-  5. At EOD, send a summary.
+Adds:
+  - Parallel option-chain fetching (ThreadPoolExecutor).
+  - Per-contract liquidity filter to skip stale/illiquid quotes.
+  - Capped Heston/Bates grid for live pricing.
+  - Thread-safe state updates.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, time as dtime
 from pathlib import Path
 
 import numpy as np
 
 from config import (
-    ALERTS_STATE,
     DOTS_THRESHOLD,
+    HESTON_N_U,
+    HESTON_U_MAX,
     MARKET_CLOSE,
     MARKET_OPEN,
+    MAX_WORKERS,
+    MIN_BID_ASK_SPREAD_PCT,
+    MIN_OI,
     MIN_PRICE_DIFF_PCT,
+    MIN_VOLUME,
     RISK_FREE_RATE,
     SHADOW_SL_PCT,
     USE_ALL_UNDERLYINGS,
@@ -60,8 +61,11 @@ from upstox_client import (
     load_all_nse_option_underlyings,
 )
 
-
 WATCHLIST_PATH = Path("watchlist.json")
+
+# Thread-safety primitives
+_STATE_LOCK = threading.Lock()
+_UPSTOX_THROTTLE = threading.Semaphore(5)  # max 5 concurrent Upstox calls
 
 
 # ------------------------------------------------------------
@@ -84,22 +88,18 @@ def load_manual_watchlist() -> list[dict]:
     out = []
 
     for item in data.get("indices", []):
-        out.append(
-            {
-                "name": item["name"],
-                "instrument_key": item["instrument_key"],
-                "expiry": item.get("expiry", "current_week"),
-            }
-        )
+        out.append({
+            "name": item["name"],
+            "instrument_key": item["instrument_key"],
+            "expiry": item.get("expiry", "current_week"),
+        })
 
     for item in data.get("stocks", []):
-        out.append(
-            {
-                "name": item["name"],
-                "instrument_key": item["instrument_key"],
-                "expiry": item.get("expiry", "current_month"),
-            }
-        )
+        out.append({
+            "name": item["name"],
+            "instrument_key": item["instrument_key"],
+            "expiry": item.get("expiry", "current_month"),
+        })
 
     return out
 
@@ -108,6 +108,11 @@ def load_underlyings() -> list[dict]:
     if USE_ALL_UNDERLYINGS:
         return load_all_nse_option_underlyings()
     return load_manual_watchlist()
+
+
+def throttled_option_chain(instrument_key: str, expiry: str) -> list[dict]:
+    with _UPSTOX_THROTTLE:
+        return get_option_chain(instrument_key, expiry)
 
 
 # ------------------------------------------------------------
@@ -149,7 +154,7 @@ def update_open_trades(state: dict) -> None:
 
 
 # ------------------------------------------------------------
-# Signal generation
+# Signal generation (thread-safe)
 # ------------------------------------------------------------
 def process_underlying(
     underlying: dict,
@@ -159,27 +164,31 @@ def process_underlying(
     merton_params: dict,
     bates_params: dict,
     weights: dict[str, float],
-) -> None:
-    chain = get_option_chain(
+) -> int:
+    """
+    Process one underlying. Returns number of new alerts created.
+    Safe to call from multiple threads: all state mutation is locked.
+    """
+    new_alerts = 0
+
+    chain = throttled_option_chain(
         underlying["instrument_key"],
         underlying["expiry"],
     )
     if not chain:
-        return
+        return 0
 
     spot = float(chain[0].get("underlying_spot_price") or 0)
     if spot <= 0:
-        return
+        return 0
 
-    strikes = sorted(
-        {
-            float(row["strike_price"])
-            for row in chain
-            if row.get("strike_price") is not None
-        }
-    )
+    strikes = sorted({
+        float(row["strike_price"])
+        for row in chain
+        if row.get("strike_price") is not None
+    })
     if not strikes:
-        return
+        return 0
 
     atm = min(strikes, key=lambda k: abs(k - spot))
     atm_idx = strikes.index(atm)
@@ -204,10 +213,7 @@ def process_underlying(
         put = row.get("put_options") or {}
         call_md = call.get("market_data") or {}
         put_md = put.get("market_data") or {}
-        call_greeks = call.get("option_greeks") or {}
-        put_greeks = put.get("option_greeks") or {}
 
-        # --- DOTS spot adjustment ---
         dots = dots_adjusted_spot(
             spot=spot,
             call_bid=float(call_md.get("bid_price") or 0),
@@ -221,29 +227,45 @@ def process_underlying(
         )
         S_adj = dots.adjusted_spot
 
-        # --- Per-side pricing ---
         for side, option, greeks in (
-            ("CE", call, call_greeks),
-            ("PE", put, put_greeks),
+            ("CE", call, call.get("option_greeks") or {}),
+            ("PE", put, put.get("option_greeks") or {}),
         ):
             md = option.get("market_data") or {}
             ltp = float(md.get("ltp") or 0)
             if ltp <= 0:
                 continue
 
+            # --- Liquidity filter ---
+            bid = float(md.get("bid_price") or 0)
+            ask = float(md.get("ask_price") or 0)
+            volume = float(md.get("volume") or 0)
+            oi = float(md.get("oi") or 0)
+
+            if bid <= 0 or ask <= 0:
+                continue
+            if (ask - bid) / ltp > MIN_BID_ASK_SPREAD_PCT:
+                continue
+            if volume < MIN_VOLUME and oi < MIN_OI:
+                continue
+
             iv_raw = greeks.get("iv")
             sigma_mkt = float(iv_raw) / 100.0 if iv_raw else 0.0
 
             strikes_arr = np.array([strike], dtype=float)
-
             prices: dict[str, float] = {}
 
             if sigma_mkt > 0:
-                prices["bs"] = float(
-                    bs_price_vec(S_adj, strikes_arr, T, RISK_FREE_RATE, sigma_mkt, side)[0]
-                )
+                try:
+                    prices["bs"] = float(
+                        bs_price_vec(
+                            S_adj, strikes_arr, T, RISK_FREE_RATE,
+                            sigma_mkt, side,
+                        )[0]
+                    )
+                except Exception as exc:
+                    print(f"BS error {underlying['name']} {strike} {side}: {exc}")
 
-            # Heston
             try:
                 prices["heston"] = float(
                     heston_price_vec(
@@ -254,12 +276,13 @@ def process_underlying(
                         sigma=heston_params["sigma"],
                         rho=heston_params["rho"],
                         side=side,
+                        u_max=HESTON_U_MAX,
+                        n_u=HESTON_N_U,
                     )[0]
                 )
             except Exception as exc:
                 print(f"Heston error {underlying['name']} {strike} {side}: {exc}")
 
-            # Merton
             if sigma_mkt > 0:
                 try:
                     prices["merton"] = float(
@@ -275,7 +298,6 @@ def process_underlying(
                 except Exception as exc:
                     print(f"Merton error {underlying['name']} {strike} {side}: {exc}")
 
-            # Bates
             try:
                 prices["bates"] = float(
                     bates_price_vec(
@@ -289,12 +311,13 @@ def process_underlying(
                         mu_j=bates_params["mu_j"],
                         sigma_j=bates_params["sigma_j"],
                         side=side,
+                        u_max=HESTON_U_MAX,
+                        n_u=HESTON_N_U,
                     )[0]
                 )
             except Exception as exc:
                 print(f"Bates error {underlying['name']} {strike} {side}: {exc}")
 
-            # MMAR surrogate
             if sigma_mkt > 0:
                 try:
                     H = get_hurst(underlying["instrument_key"])
@@ -314,9 +337,6 @@ def process_underlying(
                 continue
 
             difference_pct = (theoretical - ltp) / ltp
-
-            # Buy-only filter: alert only when theoretical price is
-            # at least MIN_PRICE_DIFF_PCT above LTP.
             if difference_pct < MIN_PRICE_DIFF_PCT:
                 continue
 
@@ -325,26 +345,25 @@ def process_underlying(
                 continue
 
             trade_key = f"{today.isoformat()}|{instrument_key}"
+
+            # Fast pre-check (no lock needed for read-only check)
             if trade_key in state["alerts"]:
                 continue
 
             entry = round(ltp, 2)
             target = round(theoretical, 2)
             stop_loss = round(entry * (1.0 - SHADOW_SL_PCT), 2)
-
             if target <= entry:
                 continue
 
             display = f"{underlying['name']} {fmt_num(strike)} {side}"
-
             message = (
                 f"Buy {underlying['name']} {fmt_num(strike)} {side} "
                 f"at {fmt_num(entry)}, Target {fmt_num(target)}, "
                 f"SL {fmt_num(stop_loss)}"
             )
-            send_telegram(message)
 
-            state["alerts"][trade_key] = {
+            trade_data = {
                 "display": display,
                 "underlying": underlying["name"],
                 "instrument_key": instrument_key,
@@ -365,8 +384,42 @@ def process_underlying(
                 "dots_deviation_pct": round(dots.deviation_pct * 100, 3),
             }
 
-            save_alerts_state(state)
-            time.sleep(0.05)
+            # Send Telegram first (slow IO), then record under lock
+            try:
+                send_telegram(message)
+            except Exception as exc:
+                print(f"Telegram error for {display}: {exc}")
+                continue
+
+            with _STATE_LOCK:
+                if trade_key in state["alerts"]:
+                    continue
+                state["alerts"][trade_key] = trade_data
+                save_alerts_state(state)
+                new_alerts += 1
+
+    return new_alerts
+
+
+def process_underlying_safe(
+    underlying: dict,
+    state: dict,
+    today: date,
+    heston_params: dict,
+    merton_params: dict,
+    bates_params: dict,
+    weights: dict[str, float],
+) -> tuple[str, int]:
+    """Wrapper that catches exceptions so the pool does not die."""
+    try:
+        n = process_underlying(
+            underlying, state, today,
+            heston_params, merton_params, bates_params, weights,
+        )
+        return underlying.get("name", "?"), n
+    except Exception as exc:
+        print(f"Error on {underlying.get('name')}: {exc}")
+        return underlying.get("name", "?"), -1
 
 
 # ------------------------------------------------------------
@@ -398,6 +451,10 @@ def send_eod_summary(state: dict) -> None:
             line += f" @ {fmt_num(trade['exit_ltp'])}"
         details.append(line)
 
+    # Telegram message limit is ~4096 chars; truncate if needed
+    if len(details) > 50:
+        details = details[:50] + [f"... and {len(trades) - 50} more"]
+
     summary = [
         f"NSE option alert summary {today}",
         f"Alerts sent: {len(trades)}",
@@ -407,7 +464,6 @@ def send_eod_summary(state: dict) -> None:
         "",
     ]
     summary.extend(details if details else ["No alerts today."])
-
     send_telegram("\n".join(summary))
 
 
@@ -425,6 +481,7 @@ def main() -> None:
 
     state = load_alerts_state()
 
+    # EOD path
     if t >= dtime(*MARKET_CLOSE):
         update_open_trades(state)
         today = now.date().isoformat()
@@ -434,6 +491,7 @@ def main() -> None:
         save_alerts_state(state)
         return
 
+    # Live path
     heston_params = load_heston_params()
     merton_params = load_merton_params()
     bates_params = load_bates_params()
@@ -443,21 +501,28 @@ def main() -> None:
 
     today = now.date()
     underlyings = load_underlyings()
+    print(f"Loaded {len(underlyings)} underlyings, {MAX_WORKERS} workers")
 
-    for underlying in underlyings:
-        try:
-            process_underlying(
-                underlying=underlying,
-                state=state,
-                today=today,
-                heston_params=heston_params,
-                merton_params=merton_params,
-                bates_params=bates_params,
-                weights=weights,
-            )
-        except Exception as exc:
-            print(f"Error on {underlying.get('name')}: {exc}")
+    total_new = 0
+    errors = 0
 
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = {
+            pool.submit(
+                process_underlying_safe,
+                u, state, today,
+                heston_params, merton_params, bates_params, weights,
+            ): u
+            for u in underlyings
+        }
+        for fut in as_completed(futures):
+            name, n = fut.result()
+            if n == -1:
+                errors += 1
+            else:
+                total_new += n
+
+    print(f"Scan complete: {total_new} new alerts, {errors} errors")
     save_alerts_state(state)
 
 
