@@ -1,0 +1,46 @@
+{
+  "indices": [
+    {
+      "name": "Nifty",
+      "instrument_key": "NSE_INDEX|Nifty 50",
+      "expiry": "current_week"
+    },
+    {
+      "name": "BankNifty",
+      "instrument_key": "NSE_INDEX|Nifty Bank",
+      "expiry": "current_week"
+    },
+    {
+      "name": "FinNifty",
+      "instrument_key": "NSE_INDEX|Nifty Fin Service",
+      "expiry": "current_week"
+    },
+    {
+      "name": "MidcapNifty",
+      "instrument_key": "NSE_INDEX|NIFTY MID SELECT",
+      "expiry": "current_week"
+    }
+  ],
+  "stocks": [
+    {
+      "name": "Reliance",
+      "instrument_key": "NSE_EQ|INE002A01018",
+      "expiry": "current_month"
+    },
+    {
+      "name": "TCS",
+      "instrument_key": "NSE_EQ|INE467B01029",
+      "expiry": "current_month"
+    },
+    {
+      "name": "HDFCBank",
+      "instrument_key": "NSE_EQ|INE040A01034",
+      "expiry": "current_month"
+    },
+    {
+      "name": "Infosys",
+      "instrument_key": "NSE_EQ|INE009A01021",
+      "expiry": "current_month"
+    }
+  ]
+}
