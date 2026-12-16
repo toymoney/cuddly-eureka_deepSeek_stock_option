@@ -95,3 +95,8 @@ OPTION_REQUIRE_VORTEX = os.getenv("OPTION_REQUIRE_VORTEX", "true").lower() == "t
 VORTEX_SIGNAL_VALID_MIN = int(os.getenv("VORTEX_SIGNAL_VALID_MIN", "30"))
 # Also send the standalone "VORTEX+DEMA BUY/SELL" Telegram message
 VORTEX_STANDALONE_ALERTS = os.getenv("VORTEX_STANDALONE_ALERTS", "false").lower() == "true"
+
+# Full option-chain scan interval. Upstox allows ~2000 standard API calls per
+# 30 min; 224 chains + candles every minute exceeds that and returns HTTP 429.
+# Open-trade target/SL tracking still runs every SCAN_INTERVAL_SEC.
+OPTION_SCAN_INTERVAL_SEC = int(os.getenv("OPTION_SCAN_INTERVAL_SEC", "420"))

@@ -100,8 +100,11 @@ def get_option_chain(
                 timeout=20,
             )
             if response.status_code == 429:
+                print(f"HTTP 429 (rate limit) option chain {instrument_key}")
                 time.sleep(1 + attempt)
                 continue
+            if response.status_code in (401, 403):
+                print(f"HTTP {response.status_code} option chain: token problem")
             response.raise_for_status()
             payload = response.json()
             if payload.get("status") == "success" and payload.get("data"):

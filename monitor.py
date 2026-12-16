@@ -26,6 +26,7 @@ from config import (
     DOTS_THRESHOLD,
     VORTEX_ENABLED,
     OPTION_REQUIRE_VORTEX,
+    OPTION_SCAN_INTERVAL_SEC,
     HESTON_N_U,
     HESTON_U_MAX,
     MARKET_CLOSE,
@@ -583,6 +584,8 @@ def main() -> None:
         print(f"Telegram error: {exc}")
 
     cycle = 0
+    last_scan = 0.0
+    empty_alerted = False
     while True:
         cycle_start = time.time()
         cycle += 1
@@ -591,18 +594,26 @@ def main() -> None:
             if VORTEX_ENABLED and vortex_due(datetime.now(IST)):
                 v_new = run_vortex_scan(underlyings, state)
                 print(f"Vortex scan done ({v_new} standalone alerts)")
-            total_new, errors, empty = run_scan(state, underlyings, params)
-            save_alerts_state(state)
-            print(
-                f"[{datetime.now(IST):%H:%M:%S}] cycle {cycle}: "
-                f"{total_new} new, {errors} errors, "
-                f"{empty}/{len(underlyings)} empty chains"
-            )
-            if empty == len(underlyings):
-                send_telegram(
-                    "⚠️ Option scanner: every option chain came back empty "
-                    "(check Upstox token)"
+            if time.time() - last_scan >= OPTION_SCAN_INTERVAL_SEC:
+                total_new, errors, empty = run_scan(
+                    state, underlyings, params
                 )
+                last_scan = time.time()
+                print(
+                    f"[{datetime.now(IST):%H:%M:%S}] cycle {cycle}: "
+                    f"{total_new} new, {errors} errors, "
+                    f"{empty}/{len(underlyings)} empty chains"
+                )
+                if empty == len(underlyings) and not empty_alerted:
+                    empty_alerted = True
+                    send_telegram(
+                        "⚠️ Option scanner: every option chain came back "
+                        "empty (Upstox token expired or rate limit hit - "
+                        "see Actions log for the HTTP status)"
+                    )
+                elif empty < len(underlyings):
+                    empty_alerted = False
+            save_alerts_state(state)
         except Exception as exc:
             print(f"Cycle {cycle} failed: {exc}")
 
