@@ -16,7 +16,7 @@ import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, time as dtime
+from datetime import date, datetime, timedelta, time as dtime
 from pathlib import Path
 
 import numpy as np
@@ -480,36 +480,71 @@ def send_eod_summary(state: dict) -> None:
 # ------------------------------------------------------------
 # Entry point
 # ------------------------------------------------------------
+SCAN_INTERVAL_SEC = 60
+MAX_RUN_MINUTES = 350  # GitHub hosted jobs are capped at 360 min
+
+
+def run_scan(state, underlyings, params) -> tuple[int, int, int]:
+    heston_params, merton_params, bates_params, weights = params
+    today = datetime.now(IST).date()
+    total_new = errors = empty = 0
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = [
+            pool.submit(
+                process_underlying_safe,
+                u, state, today,
+                heston_params, merton_params, bates_params, weights,
+            )
+            for u in underlyings
+        ]
+        for fut in as_completed(futures):
+            _, n = fut.result()
+            if n == -1:
+                errors += 1
+            elif n == -2:
+                empty += 1
+            else:
+                total_new += n
+    return total_new, errors, empty
+
+
 def main() -> None:
-    now = datetime.now(IST)
-    if now.weekday() >= 5:
+    started = datetime.now(IST)
+    if started.weekday() >= 5:
         return
 
-    t = now.time()
-    if t < dtime(*MARKET_OPEN):
-        return
-
-    state = load_alerts_state()
-
-    # EOD path
-    if t >= dtime(*MARKET_CLOSE):
+    open_dt = started.replace(
+        hour=MARKET_OPEN[0], minute=MARKET_OPEN[1], second=0, microsecond=0
+    )
+    close_dt = started.replace(
+        hour=MARKET_CLOSE[0], minute=MARKET_CLOSE[1], second=0, microsecond=0
+    )
+    if started >= close_dt:
+        state = load_alerts_state()
         update_open_trades(state)
-        today = now.date().isoformat()
+        today = started.date().isoformat()
         if state.get("last_eod_summary_date") != today:
             send_eod_summary(state)
             state["last_eod_summary_date"] = today
         save_alerts_state(state)
         return
 
-    # Live path
-    heston_params = load_heston_params()
-    merton_params = load_merton_params()
-    bates_params = load_bates_params()
-    weights = load_ensemble_weights()
+    # Wait for the open (cron may start the job a little early)
+    wait = (open_dt - started).total_seconds()
+    if wait > 0:
+        if wait > 45 * 60:
+            return
+        time.sleep(wait)
 
-    update_open_trades(state)
+    deadline = min(close_dt, started + timedelta(minutes=MAX_RUN_MINUTES))
 
-    today = now.date()
+    state = load_alerts_state()
+    params = (
+        load_heston_params(),
+        load_merton_params(),
+        load_bates_params(),
+        load_ensemble_weights(),
+    )
     underlyings = load_underlyings()
     print(f"Loaded {len(underlyings)} underlyings, {MAX_WORKERS} workers")
     if not underlyings:
@@ -519,41 +554,51 @@ def main() -> None:
             print(f"Telegram error: {exc}")
         return
 
-    total_new = 0
-    errors = 0
-    empty_chains = 0
+    try:
+        send_telegram(
+            f"Option monitor running until "
+            f"{deadline.strftime('%H:%M')} IST "
+            f"({len(underlyings)} underlyings)"
+        )
+    except Exception as exc:
+        print(f"Telegram error: {exc}")
 
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {
-            pool.submit(
-                process_underlying_safe,
-                u, state, today,
-                heston_params, merton_params, bates_params, weights,
-            ): u
-            for u in underlyings
-        }
-        for fut in as_completed(futures):
-            name, n = fut.result()
-            if n == -1:
-                errors += 1
-            elif n == -2:
-                empty_chains += 1
-            else:
-                total_new += n
-
-    print(
-        f"Scan complete: {total_new} new alerts, {errors} errors, "
-        f"{empty_chains}/{len(underlyings)} empty chains"
-    )
-    if underlyings and empty_chains == len(underlyings):
+    cycle = 0
+    while True:
+        cycle_start = time.time()
+        cycle += 1
         try:
-            send_telegram(
-                "⚠️ Option scanner: every option chain came back empty "
-                "(check Upstox token / expiry lookup)"
+            update_open_trades(state)
+            total_new, errors, empty = run_scan(state, underlyings, params)
+            save_alerts_state(state)
+            print(
+                f"[{datetime.now(IST):%H:%M:%S}] cycle {cycle}: "
+                f"{total_new} new, {errors} errors, "
+                f"{empty}/{len(underlyings)} empty chains"
             )
+            if empty == len(underlyings):
+                send_telegram(
+                    "⚠️ Option scanner: every option chain came back empty "
+                    "(check Upstox token)"
+                )
         except Exception as exc:
-            print(f"Telegram error: {exc}")
-    save_alerts_state(state)
+            print(f"Cycle {cycle} failed: {exc}")
+
+        now = datetime.now(IST)
+        if now >= deadline:
+            break
+        sleep_for = SCAN_INTERVAL_SEC - (time.time() - cycle_start)
+        remaining = (deadline - now).total_seconds()
+        time.sleep(max(1, min(sleep_for, remaining)))
+
+    now = datetime.now(IST)
+    if now >= close_dt - timedelta(seconds=5):
+        update_open_trades(state)
+        today = now.date().isoformat()
+        if state.get("last_eod_summary_date") != today:
+            send_eod_summary(state)
+            state["last_eod_summary_date"] = today
+        save_alerts_state(state)
 
 
 if __name__ == "__main__":
