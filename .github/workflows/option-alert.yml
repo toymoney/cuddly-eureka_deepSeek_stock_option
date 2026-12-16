@@ -2,9 +2,10 @@ name: NSE Option Chain Alert
 
 on:
   schedule:
-    # 03:00-09:55 UTC = 08:30-15:25 IST.
-    # monitor.py enforces 09:05 start and 15:15 cutoff.
-    - cron: "*/5 3-9 * * 1-5"
+    # Start of day: 09:05 IST (03:35 UTC). Loops until ~14:55 IST.
+    - cron: "35 3 * * 1-5"
+    # Second window: queued at 14:40 IST, takes over and runs to 15:15 IST.
+    - cron: "10 9 * * 1-5"
 
   workflow_dispatch:
 
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 358
 
     steps:
       - name: Checkout
@@ -56,9 +57,10 @@ jobs:
           HESTON_U_MAX: "60.0"
           HESTON_N_U: "200"
         run: python monitor.py
-        timeout-minutes: 18
+        timeout-minutes: 355
 
       - name: Persist state
+        if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
