@@ -107,7 +107,16 @@ def load_manual_watchlist() -> list[dict]:
 
 def load_underlyings() -> list[dict]:
     if USE_ALL_UNDERLYINGS:
-        return load_all_nse_option_underlyings()
+        try:
+            found = load_all_nse_option_underlyings()
+            if found:
+                return found
+        except Exception as exc:
+            print(f"Instrument master failed: {exc}")
+            try:
+                send_telegram(f"⚠️ Instrument master failed ({exc}); using watchlist.json")
+            except Exception:
+                pass
     return load_manual_watchlist()
 
 

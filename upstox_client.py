@@ -163,7 +163,7 @@ def load_all_nse_option_underlyings() -> list[dict]:
 
     url = (
         "https://assets.upstox.com/market-quote/instruments/exchange/"
-        "NSE_FO.json.gz"
+        "NSE.json.gz"
     )
     response = requests.get(url, timeout=90)
     response.raise_for_status()
