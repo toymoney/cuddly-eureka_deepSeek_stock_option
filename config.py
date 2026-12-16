@@ -77,3 +77,21 @@ DEFAULT_MERTON = {
 DEFAULT_BATES = {**DEFAULT_HESTON, **DEFAULT_MERTON}
 
 DEFAULT_HURST = 0.5
+
+# Vortex + DEMA signal scanner (10-min candles)
+VORTEX_ENABLED = os.getenv("VORTEX_ENABLED", "true").lower() == "true"
+VORTEX_LEN = int(os.getenv("VORTEX_LEN", "5"))
+DEMA_FAST = int(os.getenv("DEMA_FAST", "10"))
+DEMA_SLOW = int(os.getenv("DEMA_SLOW", "35"))
+VORTEX_TF_MIN = int(os.getenv("VORTEX_TF_MIN", "10"))
+VORTEX_HISTORY_DAYS = int(os.getenv("VORTEX_HISTORY_DAYS", "12"))
+# Vortex cross must happen within +/- band of the 1.0 level. 0 disables.
+VORTEX_ZERO_BAND = float(os.getenv("VORTEX_ZERO_BAND", "0.10"))
+
+# Merge: option alerts only fire when the underlying's Vortex+DEMA signal agrees
+# (CE needs a BUY signal, PE needs a SELL signal).
+OPTION_REQUIRE_VORTEX = os.getenv("OPTION_REQUIRE_VORTEX", "true").lower() == "true"
+# How long a Vortex+DEMA signal keeps allowing option alerts (minutes)
+VORTEX_SIGNAL_VALID_MIN = int(os.getenv("VORTEX_SIGNAL_VALID_MIN", "30"))
+# Also send the standalone "VORTEX+DEMA BUY/SELL" Telegram message
+VORTEX_STANDALONE_ALERTS = os.getenv("VORTEX_STANDALONE_ALERTS", "false").lower() == "true"

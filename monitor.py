@@ -24,6 +24,8 @@ import numpy as np
 from config import (
     IST,
     DOTS_THRESHOLD,
+    VORTEX_ENABLED,
+    OPTION_REQUIRE_VORTEX,
     HESTON_N_U,
     HESTON_U_MAX,
     MARKET_CLOSE,
@@ -56,6 +58,7 @@ from state import (
     save_alerts_state,
 )
 from telegram_client import send_telegram
+from vortex_scanner import get_bias, run_vortex_scan, vortex_due
 from upstox_client import (
     fetch_ltp_map,
     get_option_chain,
@@ -246,6 +249,13 @@ def process_underlying(
             if ltp <= 0:
                 continue
 
+            # --- Vortex+DEMA gate: CE needs BUY, PE needs SELL ---
+            bias = get_bias(underlying["instrument_key"])
+            if OPTION_REQUIRE_VORTEX and VORTEX_ENABLED:
+                wanted = "BUY" if side == "CE" else "SELL"
+                if not bias or bias["direction"] != wanted:
+                    continue
+
             # --- Liquidity filter ---
             bid = float(md.get("bid_price") or 0)
             ask = float(md.get("ask_price") or 0)
@@ -372,6 +382,11 @@ def process_underlying(
                 f"at {fmt_num(entry)}, Target {fmt_num(target)}, "
                 f"SL {fmt_num(stop_loss)}"
             )
+            if bias:
+                message += (
+                    f" | Vortex {bias['direction']} "
+                    f"{bias['candle_time']:%H:%M}"
+                )
 
             trade_data = {
                 "display": display,
@@ -390,6 +405,10 @@ def process_underlying(
                 "created_at": datetime.now(IST).isoformat(),
                 "model_prices": {k: round(v, 4) for k, v in prices.items()},
                 "weights": weights,
+                "vortex": bias["direction"] if bias else None,
+                "vortex_candle": (
+                    bias["candle_time"].isoformat() if bias else None
+                ),
                 "dots_applied": dots.applied,
                 "dots_deviation_pct": round(dots.deviation_pct * 100, 3),
             }
@@ -569,6 +588,9 @@ def main() -> None:
         cycle += 1
         try:
             update_open_trades(state)
+            if VORTEX_ENABLED and vortex_due(datetime.now(IST)):
+                v_new = run_vortex_scan(underlyings, state)
+                print(f"Vortex scan done ({v_new} standalone alerts)")
             total_new, errors, empty = run_scan(state, underlyings, params)
             save_alerts_state(state)
             print(
