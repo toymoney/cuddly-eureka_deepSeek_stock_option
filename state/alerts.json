@@ -1,4 +1,389 @@
 {
-  "alerts": {},
+  "alerts": {
+    "2026-12-16|NSE_FO|59944": {
+      "display": "BANKNIFTY 63400 PE",
+      "underlying": "BANKNIFTY",
+      "instrument_key": "NSE_FO|59944",
+      "strike": 63400.0,
+      "side": "PE",
+      "entry": 685.0,
+      "target": 755.93,
+      "sl": 616.5,
+      "theoretical": 755.93,
+      "alert_ltp": 685.0,
+      "last_ltp": 685.0,
+      "difference_pct": 10.36,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:29:49.173731+05:30",
+      "model_prices": {
+        "bs": 746.5628,
+        "heston": -86.4663,
+        "merton": 769.9857,
+        "bates": -85.624,
+        "mmar": 746.5628
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.297
+    },
+    "2026-12-16|NSE_FO|70562": {
+      "display": "FINNIFTY 28650 PE",
+      "underlying": "FINNIFTY",
+      "instrument_key": "NSE_FO|70562",
+      "strike": 28650.0,
+      "side": "PE",
+      "entry": 357.15,
+      "target": 393.37,
+      "sl": 321.44,
+      "theoretical": 393.37,
+      "alert_ltp": 357.15,
+      "last_ltp": 357.15,
+      "difference_pct": 10.14,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:29:52.821656+05:30",
+      "model_prices": {
+        "bs": 389.2312,
+        "heston": -56.0561,
+        "merton": 399.5808,
+        "bates": -55.5791,
+        "mmar": 389.2312
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.283
+    },
+    "2026-12-16|NSE_FO|60766": {
+      "display": "FINNIFTY 28700 PE",
+      "underlying": "FINNIFTY",
+      "instrument_key": "NSE_FO|60766",
+      "strike": 28700.0,
+      "side": "PE",
+      "entry": 333.0,
+      "target": 370.86,
+      "sl": 299.7,
+      "theoretical": 370.86,
+      "alert_ltp": 333.0,
+      "last_ltp": 333.0,
+      "difference_pct": 11.37,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:29:53.405075+05:30",
+      "model_prices": {
+        "bs": 366.6468,
+        "heston": -36.1508,
+        "merton": 377.1802,
+        "bates": -35.7864,
+        "mmar": 366.6468
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.27
+    },
+    "2026-12-16|NSE_FO|70564": {
+      "display": "FINNIFTY 28750 PE",
+      "underlying": "FINNIFTY",
+      "instrument_key": "NSE_FO|70564",
+      "strike": 28750.0,
+      "side": "PE",
+      "entry": 366.8,
+      "target": 406.08,
+      "sl": 330.12,
+      "theoretical": 406.08,
+      "alert_ltp": 366.8,
+      "last_ltp": 366.8,
+      "difference_pct": 10.71,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:29:53.971870+05:30",
+      "model_prices": {
+        "bs": 401.8598,
+        "heston": -14.4688,
+        "merton": 412.4102,
+        "bates": -14.2258,
+        "mmar": 401.8598
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.278
+    },
+    "2026-12-16|NSE_FO|77662": {
+      "display": "BLUESTARCO 1740 CE",
+      "underlying": "BLUESTARCO",
+      "instrument_key": "NSE_FO|77662",
+      "strike": 1740.0,
+      "side": "CE",
+      "entry": 31.5,
+      "target": 36.36,
+      "sl": 28.35,
+      "theoretical": 36.36,
+      "alert_ltp": 31.5,
+      "last_ltp": 31.5,
+      "difference_pct": 15.44,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:29:58.696670+05:30",
+      "model_prices": {
+        "bs": 36.3578,
+        "heston": -3.6356,
+        "merton": 36.3748,
+        "bates": -3.6467,
+        "mmar": 36.3578
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.479
+    },
+    "2026-12-16|NSE_FO|124373": {
+      "display": "ICICILIFE 470 CE",
+      "underlying": "ICICILIFE",
+      "instrument_key": "NSE_FO|124373",
+      "strike": 470.0,
+      "side": "CE",
+      "entry": 7.65,
+      "target": 8.83,
+      "sl": 6.89,
+      "theoretical": 8.83,
+      "alert_ltp": 7.65,
+      "last_ltp": 7.65,
+      "difference_pct": 15.42,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:01.743155+05:30",
+      "model_prices": {
+        "bs": 8.8266,
+        "heston": -1.4191,
+        "merton": 8.8333,
+        "bates": -1.4253,
+        "mmar": 8.8266
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.358
+    },
+    "2026-12-16|NSE_FO|100467": {
+      "display": "IDEA 11 PE",
+      "underlying": "IDEA",
+      "instrument_key": "NSE_FO|100467",
+      "strike": 11.0,
+      "side": "PE",
+      "entry": 0.23,
+      "target": 0.27,
+      "sl": 0.21,
+      "theoretical": 0.27,
+      "alert_ltp": 0.23,
+      "last_ltp": 0.23,
+      "difference_pct": 16.2,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:02.055430+05:30",
+      "model_prices": {
+        "bs": 0.2659,
+        "heston": -0.0668,
+        "merton": 0.2692,
+        "bates": -0.0664,
+        "mmar": 0.2659
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.331
+    },
+    "2026-12-16|NSE_FO|136054": {
+      "display": "LTF 270 CE",
+      "underlying": "LTF",
+      "instrument_key": "NSE_FO|136054",
+      "strike": 270.0,
+      "side": "CE",
+      "entry": 4.4,
+      "target": 5.0,
+      "sl": 3.96,
+      "theoretical": 5.0,
+      "alert_ltp": 4.4,
+      "last_ltp": 4.4,
+      "difference_pct": 13.66,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:02.277252+05:30",
+      "model_prices": {
+        "bs": 4.9998,
+        "heston": -1.6744,
+        "merton": 5.0024,
+        "bates": -1.6881,
+        "mmar": 4.9998
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.392
+    },
+    "2026-12-16|NSE_FO|82664": {
+      "display": "AUBANK 960 CE",
+      "underlying": "AUBANK",
+      "instrument_key": "NSE_FO|82664",
+      "strike": 960.0,
+      "side": "CE",
+      "entry": 15.0,
+      "target": 16.68,
+      "sl": 13.5,
+      "theoretical": 16.68,
+      "alert_ltp": 15.0,
+      "last_ltp": 15.0,
+      "difference_pct": 11.17,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:04.312694+05:30",
+      "model_prices": {
+        "bs": 16.6686,
+        "heston": -2.9452,
+        "merton": 16.6858,
+        "bates": -2.9582,
+        "mmar": 16.6686
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.364
+    },
+    "2026-12-16|NSE_FO|69336": {
+      "display": "360ONE 1280 CE",
+      "underlying": "360ONE",
+      "instrument_key": "NSE_FO|69336",
+      "strike": 1280.0,
+      "side": "CE",
+      "entry": 18.0,
+      "target": 20.13,
+      "sl": 16.2,
+      "theoretical": 20.13,
+      "alert_ltp": 18.0,
+      "last_ltp": 18.0,
+      "difference_pct": 11.81,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:08.349076+05:30",
+      "model_prices": {
+        "bs": 20.1157,
+        "heston": -6.6712,
+        "merton": 20.14,
+        "bates": -6.7159,
+        "mmar": 20.1157
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.346
+    },
+    "2026-12-16|NSE_FO|69690": {
+      "display": "ALKEM 5150 PE",
+      "underlying": "ALKEM",
+      "instrument_key": "NSE_FO|69690",
+      "strike": 5150.0,
+      "side": "PE",
+      "entry": 53.35,
+      "target": 59.47,
+      "sl": 48.02,
+      "theoretical": 59.47,
+      "alert_ltp": 53.35,
+      "last_ltp": 53.35,
+      "difference_pct": 11.47,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:09.438951+05:30",
+      "model_prices": {
+        "bs": 58.7392,
+        "heston": -20.3198,
+        "merton": 60.5694,
+        "bates": -20.1766,
+        "mmar": 58.7392
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.441
+    },
+    "2026-12-16|NSE_FO|74022": {
+      "display": "ALKEM 5200 PE",
+      "underlying": "ALKEM",
+      "instrument_key": "NSE_FO|74022",
+      "strike": 5200.0,
+      "side": "PE",
+      "entry": 75.2,
+      "target": 82.74,
+      "sl": 67.68,
+      "theoretical": 82.74,
+      "alert_ltp": 75.2,
+      "last_ltp": 75.2,
+      "difference_pct": 10.03,
+      "status": "OPEN",
+      "created_at": "2026-12-16T10:30:10.082882+05:30",
+      "model_prices": {
+        "bs": 81.9879,
+        "heston": -2.573,
+        "merton": 83.8696,
+        "bates": -2.5292,
+        "mmar": 81.9879
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "dots_applied": false,
+      "dots_deviation_pct": 0.449
+    }
+  },
   "last_eod_summary_date": "2026-12-15"
 }
