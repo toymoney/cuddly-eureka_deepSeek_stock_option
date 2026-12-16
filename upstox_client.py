@@ -9,8 +9,10 @@ Endpoints used:
 
 from __future__ import annotations
 
+import collections
 import gzip
 import json
+import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -26,7 +28,65 @@ from config import (
 
 BASE = "https://api.upstox.com/v2"
 
-SESSION = requests.Session()
+class _Limiter:
+    """Shared limiter for every Upstox call (all threads).
+
+    Upstox allows ~50/s, 500/min and 2000 per 30 min. We stay well under:
+    MAX_PER_SEC calls per second and MAX_PER_30MIN in any rolling 30 minutes.
+    After any HTTP 429 all threads pause for a cool-down.
+    """
+
+    MAX_PER_SEC = 5
+    MAX_PER_30MIN = 1800
+    COOLDOWN_SEC = 20
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._next_slot = 0.0
+        self._window = collections.deque()
+        self._pause_until = 0.0
+
+    def pause(self):
+        with self._lock:
+            self._pause_until = max(
+                self._pause_until, time.time() + self.COOLDOWN_SEC
+            )
+
+    def wait(self):
+        while True:
+            with self._lock:
+                now = time.time()
+                while self._window and now - self._window[0] > 1800:
+                    self._window.popleft()
+                delay = max(0.0, self._pause_until - now)
+                if not delay and len(self._window) >= self.MAX_PER_30MIN:
+                    delay = 1800 - (now - self._window[0]) + 0.5
+                if not delay:
+                    slot = max(now, self._next_slot)
+                    self._next_slot = slot + 1.0 / self.MAX_PER_SEC
+                    self._window.append(slot)
+                    delay = slot - now
+                    if delay <= 0:
+                        return
+                    # reserved our slot; sleep outside the lock
+                    break
+            time.sleep(min(delay, 5))
+        time.sleep(delay)
+
+
+LIMITER = _Limiter()
+
+
+class _LimitedSession(requests.Session):
+    def request(self, method, url, **kwargs):
+        LIMITER.wait()
+        response = super().request(method, url, **kwargs)
+        if response.status_code == 429:
+            LIMITER.pause()
+        return response
+
+
+SESSION = _LimitedSession()
 SESSION.headers.update(
     {
         "Authorization": f"Bearer {UPSTOX_ACCESS_TOKEN}",
@@ -89,7 +149,7 @@ def get_option_chain(
     if not expiry_date:
         return []
 
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             response = SESSION.get(
                 f"{BASE}/option/chain",
