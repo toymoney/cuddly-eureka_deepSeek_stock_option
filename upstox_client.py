@@ -12,13 +12,14 @@ from __future__ import annotations
 import gzip
 import json
 import time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
 import requests
 
 from config import (
+    IST,
     UPSTOX_ACCESS_TOKEN,
     UNDERLYINGS_CACHE,
 )
@@ -34,43 +35,81 @@ SESSION.headers.update(
 )
 
 
+_EXPIRY_CACHE: dict[str, list[str]] = {}
+
+
+def get_expiry_dates(instrument_key: str) -> list[str]:
+    """All upcoming expiry dates (YYYY-MM-DD, sorted) for an underlying."""
+    if instrument_key in _EXPIRY_CACHE:
+        return _EXPIRY_CACHE[instrument_key]
+
+    today = datetime.now(IST).date().isoformat()
+    expiries: set[str] = set()
+    try:
+        response = SESSION.get(
+            f"{BASE}/option/contract",
+            params={"instrument_key": instrument_key},
+            timeout=20,
+        )
+        response.raise_for_status()
+        for row in response.json().get("data") or []:
+            exp = str(row.get("expiry") or "")[:10]
+            if exp and exp >= today:
+                expiries.add(exp)
+    except Exception as exc:
+        print(f"Expiry lookup failed {instrument_key}: {exc}")
+
+    result = sorted(expiries)
+    if result:
+        _EXPIRY_CACHE[instrument_key] = result
+    return result
+
+
+def resolve_expiry(instrument_key: str, keyword: str) -> Optional[str]:
+    """Turn current_week / current_month into a real YYYY-MM-DD date."""
+    if keyword and keyword[:4].isdigit():
+        return keyword[:10]
+    dates = get_expiry_dates(instrument_key)
+    if not dates:
+        return None
+    if keyword == "current_month":
+        month = dates[0][:7]
+        return max(d for d in dates if d[:7] == month)
+    if keyword == "next_week":
+        return dates[1] if len(dates) > 1 else dates[0]
+    return dates[0]  # current_week = nearest expiry
+
+
 def get_option_chain(
     instrument_key: str,
     expiry: str,
 ) -> list[dict]:
-    """
-    Fetch option chain. Upstox expects expiry as a keyword
-    (current_week / current_month / next_week / etc.).
-    Falls back to current_month if the requested expiry fails.
-    """
-    candidates = [expiry]
-    if expiry != "current_month":
-        candidates.append("current_month")
+    """Fetch option chain for the resolved expiry date."""
+    expiry_date = resolve_expiry(instrument_key, expiry)
+    if not expiry_date:
+        return []
 
-    for expiry_keyword in candidates:
+    for attempt in range(3):
         try:
             response = SESSION.get(
                 f"{BASE}/option/chain",
                 params={
                     "instrument_key": instrument_key,
-                    "expiry_date": expiry_keyword,
+                    "expiry_date": expiry_date,
                 },
                 timeout=20,
             )
-
             if response.status_code == 429:
-                time.sleep(1)
+                time.sleep(1 + attempt)
                 continue
-
             response.raise_for_status()
             payload = response.json()
-
             if payload.get("status") == "success" and payload.get("data"):
                 return payload["data"]
-
-        except requests.HTTPError:
-            continue
-
+            return []
+        except requests.RequestException as exc:
+            print(f"Option chain error {instrument_key} {expiry_date}: {exc}")
+            time.sleep(0.5)
     return []
 
 
@@ -119,12 +158,12 @@ def load_all_nse_option_underlyings() -> list[dict]:
 
     if cache_path.exists():
         cached = json.loads(cache_path.read_text())
-        if cached.get("date") == date.today().isoformat():
+        if cached.get("date") == datetime.now(IST).date().isoformat() and cached.get("underlyings"):
             return cached["underlyings"]
 
     url = (
         "https://assets.upstox.com/market-quote/instruments/exchange/"
-        "NSE.json.gz"
+        "NSE_FO.json.gz"
     )
     response = requests.get(url, timeout=90)
     response.raise_for_status()
@@ -160,7 +199,7 @@ def load_all_nse_option_underlyings() -> list[dict]:
     cache_path.write_text(
         json.dumps(
             {
-                "date": date.today().isoformat(),
+                "date": datetime.now(IST).date().isoformat(),
                 "underlyings": underlyings,
             },
             indent=2,

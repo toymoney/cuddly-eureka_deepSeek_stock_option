@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from config import (
+    IST,
     DOTS_THRESHOLD,
     HESTON_N_U,
     HESTON_U_MAX,
@@ -143,12 +144,12 @@ def update_open_trades(state: dict) -> None:
         if ltp >= target and previous_ltp < target:
             trade["status"] = "HIT_TARGET"
             trade["exit_ltp"] = ltp
-            trade["exit_time"] = datetime.now().isoformat()
+            trade["exit_time"] = datetime.now(IST).isoformat()
 
         elif ltp <= stop_loss and previous_ltp > stop_loss:
             trade["status"] = "HIT_SL"
             trade["exit_ltp"] = ltp
-            trade["exit_time"] = datetime.now().isoformat()
+            trade["exit_time"] = datetime.now(IST).isoformat()
 
         trade["last_ltp"] = ltp
 
@@ -176,7 +177,7 @@ def process_underlying(
         underlying["expiry"],
     )
     if not chain:
-        return 0
+        return -2
 
     spot = float(chain[0].get("underlying_spot_price") or 0)
     if spot <= 0:
@@ -377,7 +378,7 @@ def process_underlying(
                 "last_ltp": entry,
                 "difference_pct": round(difference_pct * 100, 2),
                 "status": "OPEN",
-                "created_at": datetime.now().isoformat(),
+                "created_at": datetime.now(IST).isoformat(),
                 "model_prices": {k: round(v, 4) for k, v in prices.items()},
                 "weights": weights,
                 "dots_applied": dots.applied,
@@ -426,7 +427,7 @@ def process_underlying_safe(
 # EOD summary
 # ------------------------------------------------------------
 def send_eod_summary(state: dict) -> None:
-    today = datetime.now().date().isoformat()
+    today = datetime.now(IST).date().isoformat()
     trades = [
         trade
         for key, trade in state["alerts"].items()
@@ -471,7 +472,7 @@ def send_eod_summary(state: dict) -> None:
 # Entry point
 # ------------------------------------------------------------
 def main() -> None:
-    now = datetime.now()
+    now = datetime.now(IST)
     if now.weekday() >= 5:
         return
 
@@ -502,9 +503,16 @@ def main() -> None:
     today = now.date()
     underlyings = load_underlyings()
     print(f"Loaded {len(underlyings)} underlyings, {MAX_WORKERS} workers")
+    if not underlyings:
+        try:
+            send_telegram("⚠️ Option scanner: 0 underlyings loaded")
+        except Exception as exc:
+            print(f"Telegram error: {exc}")
+        return
 
     total_new = 0
     errors = 0
+    empty_chains = 0
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = {
@@ -519,10 +527,23 @@ def main() -> None:
             name, n = fut.result()
             if n == -1:
                 errors += 1
+            elif n == -2:
+                empty_chains += 1
             else:
                 total_new += n
 
-    print(f"Scan complete: {total_new} new alerts, {errors} errors")
+    print(
+        f"Scan complete: {total_new} new alerts, {errors} errors, "
+        f"{empty_chains}/{len(underlyings)} empty chains"
+    )
+    if underlyings and empty_chains == len(underlyings):
+        try:
+            send_telegram(
+                "⚠️ Option scanner: every option chain came back empty "
+                "(check Upstox token / expiry lookup)"
+            )
+        except Exception as exc:
+            print(f"Telegram error: {exc}")
     save_alerts_state(state)
 
 
