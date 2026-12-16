@@ -1407,7 +1407,41 @@
       },
       "dots_applied": false,
       "dots_deviation_pct": 0.458
+    },
+    "2026-12-16|NSE_FO|67596": {
+      "display": "360ONE 1260 CE",
+      "underlying": "360ONE",
+      "instrument_key": "NSE_FO|67596",
+      "strike": 1260.0,
+      "side": "CE",
+      "entry": 19.8,
+      "target": 21.84,
+      "sl": 17.82,
+      "theoretical": 21.84,
+      "alert_ltp": 19.8,
+      "last_ltp": 19.8,
+      "difference_pct": 10.28,
+      "status": "OPEN",
+      "created_at": "2026-12-16T14:24:45.011359+05:30",
+      "model_prices": {
+        "bs": 21.8276,
+        "heston": -5.0663,
+        "merton": 21.8487,
+        "bates": -5.0938,
+        "mmar": 21.8276
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-16T13:45:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.225
     }
   },
-  "last_eod_summary_date": "2026-12-15"
+  "last_eod_summary_date": "2026-12-16"
 }
