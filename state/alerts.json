@@ -1441,6 +1441,108 @@
       "vortex_candle": "2026-12-16T13:45:00+05:30",
       "dots_applied": false,
       "dots_deviation_pct": 0.225
+    },
+    "2026-12-17|NSE_FO|86333": {
+      "display": "DABUR 405 CE",
+      "underlying": "DABUR",
+      "instrument_key": "NSE_FO|86333",
+      "strike": 405.0,
+      "side": "CE",
+      "entry": 3.7,
+      "target": 4.08,
+      "sl": 3.33,
+      "theoretical": 4.08,
+      "alert_ltp": 3.7,
+      "last_ltp": 3.7,
+      "difference_pct": 10.4,
+      "status": "OPEN",
+      "created_at": "2026-12-17T12:14:30.486308+05:30",
+      "model_prices": {
+        "bs": 4.0796,
+        "heston": -2.1464,
+        "merton": 4.0924,
+        "bates": -2.1612,
+        "mmar": 4.0796
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-17T11:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.159
+    },
+    "2026-12-17|NSE_FO|73079": {
+      "display": "AUBANK 970 CE",
+      "underlying": "AUBANK",
+      "instrument_key": "NSE_FO|73079",
+      "strike": 970.0,
+      "side": "CE",
+      "entry": 11.5,
+      "target": 12.68,
+      "sl": 10.35,
+      "theoretical": 12.68,
+      "alert_ltp": 11.5,
+      "last_ltp": 11.5,
+      "difference_pct": 10.29,
+      "status": "OPEN",
+      "created_at": "2026-12-17T12:14:42.644478+05:30",
+      "model_prices": {
+        "bs": 12.6738,
+        "heston": -4.8559,
+        "merton": 12.6974,
+        "bates": -4.8876,
+        "mmar": 12.6738
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-17T11:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.234
+    },
+    "2026-12-17|NSE_FO|82664": {
+      "display": "AUBANK 960 CE",
+      "underlying": "AUBANK",
+      "instrument_key": "NSE_FO|82664",
+      "strike": 960.0,
+      "side": "CE",
+      "entry": 14.95,
+      "target": 16.46,
+      "sl": 13.46,
+      "theoretical": 16.46,
+      "alert_ltp": 14.95,
+      "last_ltp": 14.95,
+      "difference_pct": 10.11,
+      "status": "OPEN",
+      "created_at": "2026-12-17T12:25:42.657298+05:30",
+      "model_prices": {
+        "bs": 16.4545,
+        "heston": -1.2173,
+        "merton": 16.4728,
+        "bates": -1.2191,
+        "mmar": 16.4545
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-17T11:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.267
     }
   },
   "last_eod_summary_date": "2026-12-16"

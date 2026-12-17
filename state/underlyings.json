@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16",
+  "date": "2026-12-17",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -17,14 +17,14 @@
       "expiry": "current_month"
     },
     {
-      "name": "BANKNIFTY",
-      "instrument_key": "NSE_INDEX|Nifty Bank",
-      "expiry": "current_week"
-    },
-    {
       "name": "COFORGE",
       "instrument_key": "NSE_EQ|INE591G01025",
       "expiry": "current_month"
+    },
+    {
+      "name": "BANKNIFTY",
+      "instrument_key": "NSE_INDEX|Nifty Bank",
+      "expiry": "current_week"
     },
     {
       "name": "ASHOKLEY",
@@ -732,6 +732,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "PIIND",
+      "instrument_key": "NSE_EQ|INE603J01030",
+      "expiry": "current_month"
+    },
+    {
       "name": "PNB",
       "instrument_key": "NSE_EQ|INE160A01022",
       "expiry": "current_month"
@@ -954,11 +959,6 @@
     {
       "name": "LAURUSLABS",
       "instrument_key": "NSE_EQ|INE947Q01028",
-      "expiry": "current_month"
-    },
-    {
-      "name": "PIIND",
-      "instrument_key": "NSE_EQ|INE603J01030",
       "expiry": "current_month"
     },
     {
