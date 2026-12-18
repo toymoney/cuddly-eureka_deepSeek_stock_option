@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -17,14 +17,14 @@
       "expiry": "current_month"
     },
     {
-      "name": "COFORGE",
-      "instrument_key": "NSE_EQ|INE591G01025",
-      "expiry": "current_month"
-    },
-    {
       "name": "BANKNIFTY",
       "instrument_key": "NSE_INDEX|Nifty Bank",
       "expiry": "current_week"
+    },
+    {
+      "name": "COFORGE",
+      "instrument_key": "NSE_EQ|INE591G01025",
+      "expiry": "current_month"
     },
     {
       "name": "ASHOKLEY",

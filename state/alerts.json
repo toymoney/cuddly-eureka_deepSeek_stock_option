@@ -1543,6 +1543,74 @@
       "vortex_candle": "2026-12-17T11:55:00+05:30",
       "dots_applied": false,
       "dots_deviation_pct": 0.267
+    },
+    "2026-12-18|NSE_FO|124371": {
+      "display": "ICICILIFE 460 CE",
+      "underlying": "ICICILIFE",
+      "instrument_key": "NSE_FO|124371",
+      "strike": 460.0,
+      "side": "CE",
+      "entry": 6.45,
+      "target": 7.63,
+      "sl": 5.81,
+      "theoretical": 7.63,
+      "alert_ltp": 6.45,
+      "last_ltp": 6.45,
+      "difference_pct": 18.22,
+      "status": "OPEN",
+      "created_at": "2026-12-18T10:40:30.329412+05:30",
+      "model_prices": {
+        "bs": 7.6217,
+        "heston": -0.817,
+        "merton": 7.6301,
+        "bates": -0.8195,
+        "mmar": 7.6217
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-18T10:15:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.432
+    },
+    "2026-12-18|NSE_FO|69336": {
+      "display": "360ONE 1280 CE",
+      "underlying": "360ONE",
+      "instrument_key": "NSE_FO|69336",
+      "strike": 1280.0,
+      "side": "CE",
+      "entry": 14.2,
+      "target": 15.8,
+      "sl": 12.78,
+      "theoretical": 15.8,
+      "alert_ltp": 14.2,
+      "last_ltp": 14.2,
+      "difference_pct": 11.27,
+      "status": "OPEN",
+      "created_at": "2026-12-18T12:32:00.222549+05:30",
+      "model_prices": {
+        "bs": 15.7884,
+        "heston": -6.8196,
+        "merton": 15.8181,
+        "bates": -6.8673,
+        "mmar": 15.7884
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-18T11:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.143
     }
   },
   "last_eod_summary_date": "2026-12-17"
