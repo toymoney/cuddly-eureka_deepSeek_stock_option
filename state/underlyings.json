@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18",
+  "date": "2026-12-21",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -477,6 +477,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "CIPLA",
+      "instrument_key": "NSE_EQ|INE059A01026",
+      "expiry": "current_month"
+    },
+    {
       "name": "GLENMARK",
       "instrument_key": "NSE_EQ|INE935A01035",
       "expiry": "current_month"
@@ -857,6 +862,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "PNBHOUSING",
+      "instrument_key": "NSE_EQ|INE572E01012",
+      "expiry": "current_month"
+    },
+    {
       "name": "UPL",
       "instrument_key": "NSE_EQ|INE628A01036",
       "expiry": "current_month"
@@ -869,11 +879,6 @@
     {
       "name": "BANKINDIA",
       "instrument_key": "NSE_EQ|INE084A01016",
-      "expiry": "current_month"
-    },
-    {
-      "name": "PNBHOUSING",
-      "instrument_key": "NSE_EQ|INE572E01012",
       "expiry": "current_month"
     },
     {
@@ -1104,11 +1109,6 @@
     {
       "name": "PERSISTENT",
       "instrument_key": "NSE_EQ|INE262H01021",
-      "expiry": "current_month"
-    },
-    {
-      "name": "CIPLA",
-      "instrument_key": "NSE_EQ|INE059A01026",
       "expiry": "current_month"
     },
     {

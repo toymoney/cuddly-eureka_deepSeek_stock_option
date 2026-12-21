@@ -1611,6 +1611,40 @@
       "vortex_candle": "2026-12-18T11:55:00+05:30",
       "dots_applied": false,
       "dots_deviation_pct": 0.143
+    },
+    "2026-12-21|NSE_FO|145872": {
+      "display": "SONACOMS 980 PE",
+      "underlying": "SONACOMS",
+      "instrument_key": "NSE_FO|145872",
+      "strike": 980.0,
+      "side": "PE",
+      "entry": 10.9,
+      "target": 12.24,
+      "sl": 9.81,
+      "theoretical": 12.24,
+      "alert_ltp": 10.9,
+      "last_ltp": 10.9,
+      "difference_pct": 12.3,
+      "status": "OPEN",
+      "created_at": "2026-12-21T14:10:19.357296+05:30",
+      "model_prices": {
+        "bs": 12.1542,
+        "heston": -3.0179,
+        "merton": 12.3705,
+        "bates": -3.0018,
+        "mmar": 12.1542
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "SELL",
+      "vortex_candle": "2026-12-21T13:35:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.317
     }
   },
   "last_eod_summary_date": "2026-12-18"
