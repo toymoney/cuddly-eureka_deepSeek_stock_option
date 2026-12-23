@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -17,14 +17,14 @@
       "expiry": "current_month"
     },
     {
-      "name": "BANKNIFTY",
-      "instrument_key": "NSE_INDEX|Nifty Bank",
-      "expiry": "current_week"
-    },
-    {
       "name": "COFORGE",
       "instrument_key": "NSE_EQ|INE591G01025",
       "expiry": "current_month"
+    },
+    {
+      "name": "BANKNIFTY",
+      "instrument_key": "NSE_INDEX|Nifty Bank",
+      "expiry": "current_week"
     },
     {
       "name": "ASHOKLEY",
@@ -132,6 +132,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "FINNIFTY",
+      "instrument_key": "NSE_INDEX|Nifty Fin Service",
+      "expiry": "current_week"
+    },
+    {
       "name": "AMBUJACEM",
       "instrument_key": "NSE_EQ|INE079A01024",
       "expiry": "current_month"
@@ -187,11 +192,6 @@
       "expiry": "current_month"
     },
     {
-      "name": "FINNIFTY",
-      "instrument_key": "NSE_INDEX|Nifty Fin Service",
-      "expiry": "current_week"
-    },
-    {
       "name": "BAJFINANCE",
       "instrument_key": "NSE_EQ|INE296A01032",
       "expiry": "current_month"
@@ -229,6 +229,11 @@
     {
       "name": "YESBANK",
       "instrument_key": "NSE_EQ|INE528G01035",
+      "expiry": "current_month"
+    },
+    {
+      "name": "AUROPHARMA",
+      "instrument_key": "NSE_EQ|INE406A01037",
       "expiry": "current_month"
     },
     {
@@ -697,13 +702,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "GAIL",
-      "instrument_key": "NSE_EQ|INE129A01019",
+      "name": "POLYCAB",
+      "instrument_key": "NSE_EQ|INE455K01017",
       "expiry": "current_month"
     },
     {
-      "name": "POLYCAB",
-      "instrument_key": "NSE_EQ|INE455K01017",
+      "name": "GAIL",
+      "instrument_key": "NSE_EQ|INE129A01019",
       "expiry": "current_month"
     },
     {
@@ -718,7 +723,7 @@
     },
     {
       "name": "BOSCHLTD",
-      "instrument_key": "NSE_EQ|INE323A01026",
+      "instrument_key": "NSE_EQ|INE323A01034",
       "expiry": "current_month"
     },
     {
@@ -807,11 +812,6 @@
       "expiry": "current_month"
     },
     {
-      "name": "AUROPHARMA",
-      "instrument_key": "NSE_EQ|INE406A01037",
-      "expiry": "current_month"
-    },
-    {
       "name": "INOXWIND",
       "instrument_key": "NSE_EQ|INE066P01011",
       "expiry": "current_month"
@@ -887,6 +887,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "LAURUSLABS",
+      "instrument_key": "NSE_EQ|INE947Q01028",
+      "expiry": "current_month"
+    },
+    {
       "name": "OBEROIRLTY",
       "instrument_key": "NSE_EQ|INE093I01010",
       "expiry": "current_month"
@@ -959,11 +964,6 @@
     {
       "name": "ITC",
       "instrument_key": "NSE_EQ|INE154A01025",
-      "expiry": "current_month"
-    },
-    {
-      "name": "LAURUSLABS",
-      "instrument_key": "NSE_EQ|INE947Q01028",
       "expiry": "current_month"
     },
     {
