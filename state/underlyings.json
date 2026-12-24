@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -17,14 +17,14 @@
       "expiry": "current_month"
     },
     {
-      "name": "COFORGE",
-      "instrument_key": "NSE_EQ|INE591G01025",
-      "expiry": "current_month"
-    },
-    {
       "name": "BANKNIFTY",
       "instrument_key": "NSE_INDEX|Nifty Bank",
       "expiry": "current_week"
+    },
+    {
+      "name": "COFORGE",
+      "instrument_key": "NSE_EQ|INE591G01025",
+      "expiry": "current_month"
     },
     {
       "name": "ASHOKLEY",
@@ -702,13 +702,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "POLYCAB",
-      "instrument_key": "NSE_EQ|INE455K01017",
+      "name": "GAIL",
+      "instrument_key": "NSE_EQ|INE129A01019",
       "expiry": "current_month"
     },
     {
-      "name": "GAIL",
-      "instrument_key": "NSE_EQ|INE129A01019",
+      "name": "POLYCAB",
+      "instrument_key": "NSE_EQ|INE455K01017",
       "expiry": "current_month"
     },
     {
