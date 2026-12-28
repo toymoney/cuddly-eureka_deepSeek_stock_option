@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-28",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -502,6 +502,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "ASTRAL",
+      "instrument_key": "NSE_EQ|INE006I01046",
+      "expiry": "current_month"
+    },
+    {
       "name": "HAL",
       "instrument_key": "NSE_EQ|INE066F01020",
       "expiry": "current_month"
@@ -509,11 +514,6 @@
     {
       "name": "NYKAA",
       "instrument_key": "NSE_EQ|INE388Y01029",
-      "expiry": "current_month"
-    },
-    {
-      "name": "ASTRAL",
-      "instrument_key": "NSE_EQ|INE006I01046",
       "expiry": "current_month"
     },
     {

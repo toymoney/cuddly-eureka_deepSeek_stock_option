@@ -2597,7 +2597,177 @@
       "vortex_candle": "2026-12-24T14:25:00+05:30",
       "dots_applied": false,
       "dots_deviation_pct": 0.089
+    },
+    "2026-12-28|NSE_FO|108443": {
+      "display": "FORTIS 920 CE",
+      "underlying": "FORTIS",
+      "instrument_key": "NSE_FO|108443",
+      "strike": 920.0,
+      "side": "CE",
+      "entry": 4.25,
+      "target": 4.73,
+      "sl": 3.83,
+      "theoretical": 4.73,
+      "alert_ltp": 4.25,
+      "last_ltp": 4.25,
+      "difference_pct": 11.32,
+      "status": "OPEN",
+      "created_at": "2026-12-28T11:24:12.699901+05:30",
+      "model_prices": {
+        "bs": 4.7295,
+        "heston": -1.6998,
+        "merton": 4.7334,
+        "bates": -1.7015,
+        "mmar": 4.7295
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-28T10:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.312
+    },
+    "2026-12-28|NSE_FO|147543": {
+      "display": "SYRMA 1580 CE",
+      "underlying": "SYRMA",
+      "instrument_key": "NSE_FO|147543",
+      "strike": 1580.0,
+      "side": "CE",
+      "entry": 11.5,
+      "target": 13.15,
+      "sl": 10.35,
+      "theoretical": 13.15,
+      "alert_ltp": 11.5,
+      "last_ltp": 11.5,
+      "difference_pct": 14.34,
+      "status": "OPEN",
+      "created_at": "2026-12-28T13:25:37.060455+05:30",
+      "model_prices": {
+        "bs": 13.147,
+        "heston": -5.1796,
+        "merton": 13.1521,
+        "bates": -5.1866,
+        "mmar": 13.147
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-28T12:55:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.361
+    },
+    "2026-12-28|NSE_FO|145532": {
+      "display": "SIEMENS 3700 PE",
+      "underlying": "SIEMENS",
+      "instrument_key": "NSE_FO|145532",
+      "strike": 3700.0,
+      "side": "PE",
+      "entry": 2.0,
+      "target": 2.27,
+      "sl": 1.8,
+      "theoretical": 2.27,
+      "alert_ltp": 2.0,
+      "last_ltp": 2.0,
+      "difference_pct": 13.48,
+      "status": "OPEN",
+      "created_at": "2026-12-28T14:31:49.643196+05:30",
+      "model_prices": {
+        "bs": 2.2272,
+        "heston": -13.2255,
+        "merton": 2.3333,
+        "bates": -13.2083,
+        "mmar": 2.2272
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "SELL",
+      "vortex_candle": "2026-12-28T14:15:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.115
+    },
+    "2026-12-28|NSE_FO|139454": {
+      "display": "SIEMENS 3750 PE",
+      "underlying": "SIEMENS",
+      "instrument_key": "NSE_FO|139454",
+      "strike": 3750.0,
+      "side": "PE",
+      "entry": 10.0,
+      "target": 11.22,
+      "sl": 9.0,
+      "theoretical": 11.22,
+      "alert_ltp": 10.0,
+      "last_ltp": 10.0,
+      "difference_pct": 12.21,
+      "status": "OPEN",
+      "created_at": "2026-12-28T14:31:50.374911+05:30",
+      "model_prices": {
+        "bs": 11.1755,
+        "heston": -7.2571,
+        "merton": 11.2893,
+        "bates": -7.2504,
+        "mmar": 11.1755
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "SELL",
+      "vortex_candle": "2026-12-28T14:15:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.093
+    },
+    "2026-12-28|NSE_FO|144859": {
+      "display": "SBICARD 540 CE",
+      "underlying": "SBICARD",
+      "instrument_key": "NSE_FO|144859",
+      "strike": 540.0,
+      "side": "CE",
+      "entry": 0.85,
+      "target": 1.0,
+      "sl": 0.77,
+      "theoretical": 1.0,
+      "alert_ltp": 0.85,
+      "last_ltp": 0.85,
+      "difference_pct": 17.98,
+      "status": "OPEN",
+      "created_at": "2026-12-28T14:43:05.923968+05:30",
+      "model_prices": {
+        "bs": 1.0018,
+        "heston": -1.9354,
+        "merton": 1.0042,
+        "bates": -1.939,
+        "mmar": 1.0018
+      },
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": "BUY",
+      "vortex_candle": "2026-12-28T14:15:00+05:30",
+      "dots_applied": false,
+      "dots_deviation_pct": 0.197
     }
   },
-  "last_eod_summary_date": "2026-12-25"
+  "last_eod_summary_date": "2026-12-28"
 }
