@@ -57,6 +57,8 @@ jobs:
           MIN_MODELS_AGREE: "3"
           MIN_VALID_MODELS: "3"
           CAL_MAX_RMSE: "3.0"
+          DAILY_PICK_ENABLED: "true"
+          DAILY_PICK_TIME: "13:30"
         run: python monitor.py
         timeout-minutes: 355
 

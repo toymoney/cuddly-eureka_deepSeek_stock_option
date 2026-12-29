@@ -54,6 +54,10 @@ CAL_REFIT_MIN = int(os.getenv("CAL_REFIT_MIN", "0"))  # 0 = refit every scan
 MIN_MODELS_AGREE = int(os.getenv("MIN_MODELS_AGREE", "3"))
 MIN_VALID_MODELS = int(os.getenv("MIN_VALID_MODELS", "3"))
 MIN_MINUTES_TO_EXPIRY = int(os.getenv("MIN_MINUTES_TO_EXPIRY", "30"))
+# At least one alert a day: if nothing crossed the trigger by this time (IST),
+# send the best-gap option of that moment, labelled "Daily pick".
+DAILY_PICK_ENABLED = os.getenv("DAILY_PICK_ENABLED", "true").lower() == "true"
+DAILY_PICK_TIME = os.getenv("DAILY_PICK_TIME", "13:30")
 STRIKES_EACH_SIDE = int(os.getenv("STRIKES_EACH_SIDE", "1"))   # ATM +/- n
 
 # Market hours (IST)

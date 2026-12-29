@@ -24,7 +24,7 @@ import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, time as dtime
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +36,8 @@ from config import (
     CAL_MIN_MID,
     CAL_MIN_QUOTES,
     CAL_REFIT_MIN,
+    DAILY_PICK_ENABLED,
+    DAILY_PICK_TIME,
     IST,
     MARKET_CLOSE,
     MARKET_OPEN,
@@ -67,6 +69,7 @@ from pricing import (
     years_to_expiry,
 )
 from state import (
+    OLD_MODEL_STATUS,
     load_alerts_state,
     load_calibration_state,
     load_ensemble_weights,
@@ -289,14 +292,23 @@ def close_day_trades(state: dict, today: str) -> None:
 # Signal generation (thread-safe)
 # ------------------------------------------------------------
 def process_underlying(underlying: dict, state: dict, now: datetime,
-                       weights: dict[str, float]) -> int:
-    """Returns new alerts, -2 for an empty chain, -3 when skipped (no signal)."""
+                       weights: dict[str, float],
+                       candidates: list | None = None,
+                       ignore_vortex: bool = False) -> int:
+    """
+    Returns new alerts, -2 for an empty chain, -3 when skipped (no signal).
+    Every option priced above its ask by a majority of models is appended to
+    `candidates` (for the daily pick), whether or not it reaches the trigger.
+    ignore_vortex: daily-pick fallback scan, checks both CE and PE and sends
+    nothing itself.
+    """
     key = underlying["instrument_key"]
+    gate = OPTION_REQUIRE_VORTEX and VORTEX_ENABLED and not ignore_vortex
     bias = get_bias(key)
-    if OPTION_REQUIRE_VORTEX and VORTEX_ENABLED and not bias:
+    if gate and not bias:
         return -3
     sides = ("CE", "PE")
-    if OPTION_REQUIRE_VORTEX and VORTEX_ENABLED:
+    if gate:
         sides = ("CE",) if bias["direction"] == "BUY" else ("PE",)
 
     chain = throttled_option_chain(key, underlying["expiry"])
@@ -361,11 +373,6 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
             display = f"{underlying['name']} {fmt_num(q['strike'])} {side}"
             note_gap(state, today, display, gap, agree, len(valid))
 
-            if len(valid) < MIN_VALID_MODELS or agree < MIN_MODELS_AGREE:
-                continue
-            if gap < MIN_PRICE_DIFF_PCT:
-                continue
-
             trade_key = f"{today}|{leg['instrument_key']}"
             if trade_key in state["alerts"]:
                 continue
@@ -384,6 +391,8 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
             if bias:
                 message += (f"\nVortex {bias['direction']} "
                             f"{bias['candle_time']:%H:%M}")
+            elif ignore_vortex:
+                message += "\nNo Vortex filter (fallback scan)"
 
             trade_data = {
                 "display": display,
@@ -419,6 +428,20 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                                   if bias else None),
             }
 
+            if (candidates is not None and len(valid) >= 2
+                    and agree * 2 > len(valid) and gap > 0):
+                with _STATE_LOCK:
+                    candidates.append({"gap": gap, "key": trade_key,
+                                       "trade": trade_data,
+                                       "message": message})
+
+            if ignore_vortex:
+                continue
+            if len(valid) < MIN_VALID_MODELS or agree < MIN_MODELS_AGREE:
+                continue
+            if gap < MIN_PRICE_DIFF_PCT:
+                continue
+
             try:
                 send_telegram(message)
             except Exception as exc:
@@ -436,10 +459,12 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
 
 
 def process_underlying_safe(underlying: dict, state: dict, now: datetime,
-                            weights: dict[str, float]) -> tuple[str, int]:
+                            weights: dict[str, float],
+                            candidates: list | None = None,
+                            ignore_vortex: bool = False) -> tuple[str, int]:
     try:
         return underlying.get("name", "?"), process_underlying(
-            underlying, state, now, weights)
+            underlying, state, now, weights, candidates, ignore_vortex)
     except Exception as exc:
         print(f"Error on {underlying.get('name')}: {exc}")
         return underlying.get("name", "?"), -1
@@ -458,7 +483,8 @@ def send_eod_summary(state: dict) -> None:
     for trade in trades:
         status = trade.get("status", "OPEN")
         counts[status] = counts.get(status, 0) + 1
-        line = (f"- {trade['display']} | entry {fmt_num(trade['entry'])} | "
+        tag = "📌 " if trade.get("pick") == "daily" else ""
+        line = (f"- {tag}{trade['display']} | entry {fmt_num(trade['entry'])} | "
                 f"target {fmt_num(trade['target'])} | SL {fmt_num(trade['sl'])}"
                 f" | {status}")
         if trade.get("exit_ltp") is not None:
@@ -519,11 +545,13 @@ SCAN_INTERVAL_SEC = 60
 MAX_RUN_MINUTES = 350  # GitHub hosted jobs are capped at 360 min
 
 
-def run_scan(state, underlyings, weights) -> tuple[int, int, int, int]:
+def run_scan(state, underlyings, weights, candidates=None,
+             ignore_vortex=False) -> tuple[int, int, int, int]:
     now = datetime.now(IST)
     total_new = errors = empty = skipped = 0
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = [pool.submit(process_underlying_safe, u, state, now, weights)
+        futures = [pool.submit(process_underlying_safe, u, state, now, weights,
+                               candidates, ignore_vortex)
                    for u in underlyings]
         for fut in as_completed(futures):
             _, n = fut.result()
@@ -539,6 +567,56 @@ def run_scan(state, underlyings, weights) -> tuple[int, int, int, int]:
         if _CALIBRATION:
             save_calibration_state(_CALIBRATION)
     return total_new, errors, empty, skipped
+
+
+def _pick_time(now: datetime) -> datetime:
+    hh, mm = (int(x) for x in DAILY_PICK_TIME.split(":"))
+    return now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+
+
+def maybe_daily_pick(state: dict, candidates: list, weights: dict) -> None:
+    """
+    Guarantee one alert a day: if no option has crossed the trigger by
+    DAILY_PICK_TIME, send the best option from the latest scan (biggest gap
+    below fair value, majority of models agreeing). If the latest scan had no
+    candidate, scan the watchlist.json names without the Vortex filter.
+    """
+    if not DAILY_PICK_ENABLED:
+        return
+    now = datetime.now(IST)
+    today = now.date().isoformat()
+    if state.get("daily_pick_date") == today or now < _pick_time(now):
+        return
+    if now.time() >= dtime(MARKET_CLOSE[0], MARKET_CLOSE[1]) or any(
+            k.startswith(today + "|") and t.get("status") != OLD_MODEL_STATUS
+            for k, t in state["alerts"].items()):
+        state["daily_pick_date"] = today  # already alerted today / too late
+        return
+
+    pool = [c for c in candidates if c["key"] not in state["alerts"]]
+    if not pool:
+        fallback: list = []
+        run_scan(state, load_manual_watchlist(), weights, fallback,
+                 ignore_vortex=True)
+        pool = [c for c in fallback if c["key"] not in state["alerts"]]
+
+    state["daily_pick_date"] = today
+    if not pool:
+        best = state.get("gap_stats", {}).get(today, {})
+        send_telegram(
+            f"📌 Daily pick {today}: no option is priced below fair value by "
+            f"most models right now, so no buy today. Biggest gap seen: "
+            f"{best.get('max_gap', 0):+.1f}% on {best.get('display', '-')}.")
+        return
+
+    best = max(pool, key=lambda c: c["gap"])
+    trade = {**best["trade"], "pick": "daily"}
+    send_telegram(
+        "📌 Daily pick (no alert passed all filters today; this is the "
+        "best gap right now)\n" + best["message"])
+    with _STATE_LOCK:
+        state["alerts"][best["key"]] = trade
+        save_alerts_state(state)
 
 
 def main() -> None:
@@ -595,8 +673,10 @@ def main() -> None:
                 v_new = run_vortex_scan(underlyings, state)
                 print(f"Vortex scan done ({v_new} standalone alerts)")
             if time.time() - last_scan >= OPTION_SCAN_INTERVAL_SEC:
+                candidates: list = []
                 total_new, errors, empty, skipped = run_scan(
-                    state, underlyings, weights)
+                    state, underlyings, weights, candidates)
+                maybe_daily_pick(state, candidates, weights)
                 last_scan = time.time()
                 fetched = len(underlyings) - skipped
                 print(f"[{datetime.now(IST):%H:%M:%S}] cycle {cycle}: "

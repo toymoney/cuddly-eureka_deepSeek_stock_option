@@ -31,6 +31,15 @@ underlying only if it fits the quotes nearest ATM within `CAL_MAX_RMSE`
 half-spreads. An alert needs at least `MIN_VALID_MODELS` usable models, at
 least `MIN_MODELS_AGREE` of them above the ask, and the gap at the ask.
 
+## Daily pick (at least one alert a day)
+
+If no alert has gone out by `DAILY_PICK_TIME` (default 13:30 IST), the bot
+sends the option with the biggest gap below fair value from the latest scan
+(majority of models above the ask), marked 📌 Daily pick. If no underlying
+has an active Vortex signal at that moment, it scans the `watchlist.json`
+names without the Vortex filter. If no option anywhere is below fair value,
+it says so instead of forcing a buy. Turn off with `DAILY_PICK_ENABLED=false`.
+
 ## Tracking
 
 Each alert is a shadow trade: entry at the ask, target = fair value,
