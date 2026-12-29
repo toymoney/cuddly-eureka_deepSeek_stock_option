@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # to start the last window, see the final step
 
 concurrency:
   group: nse-option-alert
@@ -77,4 +78,16 @@ jobs:
             git commit -m "Update shadow trade state [skip ci]"
             git pull --rebase origin "${GITHUB_REF_NAME}" || true
             git push
+          fi
+
+      # GitHub stops a job after 6 hours, so a 09:05 start ends near 14:57, and
+      # the scheduled second run often comes hours late. Start it from here.
+      - name: Continue to the close
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          H=$(TZ=Asia/Kolkata date +%H%M)
+          if [ "$H" -ge 1400 ] && [ "$H" -lt 1510 ]; then
+            gh workflow run option-alert.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
           fi
