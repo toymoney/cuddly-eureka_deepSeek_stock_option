@@ -43,6 +43,8 @@ MIN_CANDLES = max(DEMA_SLOW * 3, 80)
 LOOKBACK = VORTEX_SIGNAL_VALID_MIN // VORTEX_TF_MIN + 2
 # latest signal per instrument_key: {"direction", "candle_time", ...}
 _BIAS: dict[str, dict] = {}
+# latest closed 10-min close series per instrument_key (used by MMAR model)
+_SERIES: dict[str, list] = {}
 
 
 # ------------------------------------------------------------
@@ -180,12 +182,20 @@ def load_closed_candles(key: str, now: datetime):
     h = np.array([v[0] for _, v in closed])
     l = np.array([v[1] for _, v in closed])
     c = np.array([v[2] for _, v in closed])
+    with _LOCK:
+        _SERIES[key] = [(t, v[2]) for t, v in closed]
     return ts, h, l, c
 
 
 # ------------------------------------------------------------
 # Scan
 # ------------------------------------------------------------
+def get_close_series(instrument_key: str) -> list:
+    """[(timestamp, close), ...] of closed 10-min candles, oldest first."""
+    with _LOCK:
+        return list(_SERIES.get(instrument_key, []))
+
+
 def get_bias(instrument_key: str, now: datetime | None = None) -> dict | None:
     """Latest Vortex+DEMA signal if still valid, else None."""
     now = now or datetime.now(IST)

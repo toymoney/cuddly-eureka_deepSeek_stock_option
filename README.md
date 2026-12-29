@@ -1,33 +1,48 @@
-# NSE Option Chain Alert System
+# NSE Option Chain Gap Monitor
 
-Monitors NSE index and stock option chains via Upstox, computes a
-multi-model ensemble theoretical price, and sends Telegram alerts when
-an option appears underpriced by at least 10%.
+Monitors NSE index and stock option chains via Upstox, works out a fair
+price for each option from several pricing models that are **calibrated to
+the live chain**, and sends a Telegram buy alert when an option's ask is at
+least `MIN_PRICE_DIFF_PCT` (default 10%) below that fair price and enough
+models agree. Alerts are gated by the Vortex(5)+DEMA(10/35) 10-minute signal
+(CE on BUY, PE on SELL).
+
+No AI model is called: "DeepSeek" in the repo name is only a name.
 
 ## Models
 
-| Model | Role |
+| Model | How it gets its parameters |
 |---|---|
-| Black-Scholes | Baseline using market IV |
-| Heston | Stochastic volatility |
-| Merton | Jump diffusion |
-| Bates | Heston + jumps |
-| MMAR surrogate | Hurst-scaled volatility |
-| DOTS | Put-call parity spot correction |
-| Ensemble | Weighted combination |
+| DOTS | Option-implied forward from put-call parity (call/put mids near ATM). All models price off this forward. |
+| BS (smile) | Black-Scholes on a cubic smile fitted to the whole chain, not the option's own IV |
+| Heston | Stochastic volatility, fitted to the chain every scan |
+| Merton | Jump diffusion (with jump compensator), fitted to the chain every scan |
+| Bates | Heston + jumps, fitted to the chain every scan |
+| MMAR | Realized volatility of the underlying's 10-min returns, scaled to expiry with its Hurst exponent. Uses no option prices: the "volatility gap" view |
+| Ensemble | Weighted mean of the models that fit (weights in config / workflow) |
+
+Heston, Merton and Bates are priced with the Lewis (2001) Fourier formula,
+checked against independent integration and Monte Carlo to < 0.01 points.
+Time to expiry is counted to the minute (expiry 15:30 IST).
+
+Each model is fitted with a robust loss in units of the bid-ask half-spread,
+so one mispriced quote cannot bend the fit. A model is used for an
+underlying only if it fits the quotes nearest ATM within `CAL_MAX_RMSE`
+half-spreads. An alert needs at least `MIN_VALID_MODELS` usable models, at
+least `MIN_MODELS_AGREE` of them above the ask, and the gap at the ask.
+
+## Tracking
+
+Each alert is a shadow trade: entry at the ask, target = fair value,
+SL = entry - `SHADOW_SL_PCT`. Prices are checked every minute; anything
+still open is closed at the end of the day. The Telegram EOD summary shows
+hits, SLs, average move, the day's biggest gap and how many chains each
+model could fit. Fits are saved to `state/calibration.json`.
 
 ## Setup
 
-1. Create a Telegram bot and get `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
-2. Get an Upstox **Analytics Token** (read-only, 1-year validity) from
-   the Upstox developer portal.
-3. Add the three secrets to your GitHub repo.
-4. Push the code. Actions runs every 5 minutes, 08:30–15:25 IST.
-5. `monitor.py` enforces 09:05 start and 15:15 EOD cutoff.
+1. Telegram bot: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+2. Upstox Analytics Token (read-only) as `UPSTOX_ACCESS_TOKEN`.
+3. Add the three secrets to the GitHub repo. Actions runs 09:05-15:15 IST.
 
-## Calibration
-
-Run `calibrate.py` weekly to refresh Heston / Merton / Bates parameters:
-
-```bash
-python calibrate.py --underlying "NSE_INDEX|Nifty 50" --expiry current_week
+`calibrate.py` is an optional check that prints the fits for one chain.

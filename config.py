@@ -17,7 +17,6 @@ TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 RISK_FREE_RATE = float(os.getenv("RISK_FREE_RATE", "0.065"))
 MIN_PRICE_DIFF_PCT = float(os.getenv("MIN_PRICE_DIFF_PCT", "0.10"))
 SHADOW_SL_PCT = float(os.getenv("SHADOW_SL_PCT", "0.10"))
-DOTS_THRESHOLD = float(os.getenv("DOTS_THRESHOLD", "0.005"))
 
 USE_ALL_UNDERLYINGS = (
     os.getenv("USE_ALL_NSE_OPTION_UNDERLYINGS", "false").lower() == "true"
@@ -31,12 +30,8 @@ MIN_OI = float(os.getenv("MIN_OI", "1000"))
 # Concurrency
 MAX_WORKERS = int(os.getenv("MAX_WORKERS", "8"))
 
-# Heston/Bates numerical integration params for live monitor
-# (lower than calibration defaults for speed)
-HESTON_U_MAX = float(os.getenv("HESTON_U_MAX", "60.0"))
-HESTON_N_U = int(os.getenv("HESTON_N_U", "200"))
-
-# Default ensemble weights (overridden by state file if it exists)
+# Ensemble weights. bs = smile-fitted Black-Scholes, heston/merton/bates =
+# calibrated to the live chain, mmar = realized-vol + Hurst forecast.
 DEFAULT_WEIGHTS = {
     "bs": float(os.getenv("WEIGHT_BS", "0.15")),
     "heston": float(os.getenv("WEIGHT_HESTON", "0.25")),
@@ -45,6 +40,22 @@ DEFAULT_WEIGHTS = {
     "mmar": float(os.getenv("WEIGHT_MMAR", "0.15")),
 }
 
+# Live calibration to each option chain
+CAL_MAX_STRIKES = int(os.getenv("CAL_MAX_STRIKES", "30"))      # nearest strikes used
+CAL_MIN_QUOTES = int(os.getenv("CAL_MIN_QUOTES", "6"))         # else skip chain
+CAL_MAX_SPREAD_PCT = float(os.getenv("CAL_MAX_SPREAD_PCT", "0.30"))
+CAL_MIN_MID = float(os.getenv("CAL_MIN_MID", "0.5"))
+# A model is used only if it fits the chain within this many half-spreads (RMS)
+CAL_MAX_RMSE = float(os.getenv("CAL_MAX_RMSE", "3.0"))
+CAL_REFIT_MIN = int(os.getenv("CAL_REFIT_MIN", "0"))  # 0 = refit every scan
+
+# Gap signal: buy when ensemble fair value is above the ASK by MIN_PRICE_DIFF_PCT
+# and at least MIN_MODELS_AGREE valid models also price it above the ask.
+MIN_MODELS_AGREE = int(os.getenv("MIN_MODELS_AGREE", "3"))
+MIN_VALID_MODELS = int(os.getenv("MIN_VALID_MODELS", "3"))
+MIN_MINUTES_TO_EXPIRY = int(os.getenv("MIN_MINUTES_TO_EXPIRY", "30"))
+STRIKES_EACH_SIDE = int(os.getenv("STRIKES_EACH_SIDE", "1"))   # ATM +/- n
+
 # Market hours (IST)
 MARKET_OPEN = (9, 5)
 MARKET_CLOSE = (15, 15)
@@ -52,31 +63,9 @@ MARKET_CLOSE = (15, 15)
 # File paths
 STATE_DIR = "state"
 ALERTS_STATE = f"{STATE_DIR}/alerts.json"
-CALIBRATION_HESTON = f"{STATE_DIR}/heston_params.json"
-CALIBRATION_MERTON = f"{STATE_DIR}/merton_params.json"
-CALIBRATION_BATES = f"{STATE_DIR}/bates_params.json"
-CALIBRATION_HURST = f"{STATE_DIR}/hurst_cache.json"
+CALIBRATION_STATE = f"{STATE_DIR}/calibration.json"   # latest fits per underlying
 ENSEMBLE_WEIGHTS = f"{STATE_DIR}/ensemble_weights.json"
 UNDERLYINGS_CACHE = f"{STATE_DIR}/underlyings.json"
-
-# Default model parameters (used if calibration file is absent)
-DEFAULT_HESTON = {
-    "v0": 0.04,
-    "kappa": 2.0,
-    "theta": 0.04,
-    "sigma": 0.3,
-    "rho": -0.7,
-}
-
-DEFAULT_MERTON = {
-    "lam": 0.1,
-    "mu_j": -0.1,
-    "sigma_j": 0.15,
-}
-
-DEFAULT_BATES = {**DEFAULT_HESTON, **DEFAULT_MERTON}
-
-DEFAULT_HURST = 0.5
 
 # Vortex + DEMA signal scanner (10-min candles)
 VORTEX_ENABLED = os.getenv("VORTEX_ENABLED", "true").lower() == "true"

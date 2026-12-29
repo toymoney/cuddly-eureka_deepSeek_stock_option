@@ -27,6 +27,7 @@ from config import (
 )
 
 BASE = "https://api.upstox.com/v2"
+BASE_V3 = "https://api.upstox.com/v3"
 
 class _Limiter:
     """Shared limiter for every Upstox call (all threads).
@@ -187,26 +188,40 @@ def fetch_ltp_map(instrument_keys: list[str]) -> dict[str, float]:
         chunk = instrument_keys[start:start + 500]
 
         try:
-            response = SESSION.get(
-                f"{BASE}/market-quote/ltp",
-                params={"instrument_key": ",".join(chunk)},
-                timeout=20,
-            )
+            data = {}
+            # v2 LTP is marked deprecated by Upstox; try v3 first, same format.
+            for url in (f"{BASE_V3}/market-quote/ltp", f"{BASE}/market-quote/ltp"):
+                response = SESSION.get(
+                    url,
+                    params={"instrument_key": ",".join(chunk)},
+                    timeout=20,
+                )
+                if response.status_code == 429:
+                    time.sleep(1)
+                    response = SESSION.get(
+                        url, params={"instrument_key": ",".join(chunk)},
+                        timeout=20,
+                    )
+                if response.ok:
+                    data = response.json().get("data") or {}
+                    break
+                print(f"LTP HTTP {response.status_code} at {url}")
 
-            if response.status_code == 429:
-                time.sleep(1)
-                continue
-
-            response.raise_for_status()
-            data = response.json().get("data", {})
-
+            # Upstox keys the response by "NSE_FO:<trading symbol>", not by the
+            # requested "NSE_FO|<token>" key; the requested key comes back in
+            # each value's "instrument_token". Map on that.
             for key, value in data.items():
-                if isinstance(value, dict):
-                    last_price = value.get("last_price")
-                    if last_price is not None:
-                        result[key] = float(last_price)
+                if not isinstance(value, dict):
+                    continue
+                last_price = value.get("last_price")
+                if last_price is None:
+                    continue
+                token = value.get("instrument_token") or key
+                result[token] = float(last_price)
+                result[token.replace(":", "|")] = float(last_price)
 
-        except requests.HTTPError:
+        except requests.RequestException as exc:
+            print(f"LTP fetch error: {exc}")
             continue
 
     return result
