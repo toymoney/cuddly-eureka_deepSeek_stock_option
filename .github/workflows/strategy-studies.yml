@@ -1,0 +1,72 @@
+name: Strategy Studies (RKS backtest + weekly CCI)
+
+on:
+  schedule:
+    # Weekly CCI breakout scan: Saturday 08:47 IST = 03:17 UTC (after Friday's close).
+    - cron: '17 3 * * 6'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Which study to run'
+        required: true
+        type: choice
+        default: cci-scan
+        options:
+          - cci-scan
+          - cci-backtest
+          - rks-backtest
+      limit:
+        description: 'Optional: only the first N stocks (blank = all 200)'
+        required: false
+        type: string
+        default: ''
+
+# Separate group from the main scanner, and never commits, so it cannot clash with scanner state.
+concurrency:
+  group: strategy-studies-${{ inputs.task || 'cci-scan' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      PYTHONUNBUFFERED: '1'
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TASK: ${{ inputs.task || 'cci-scan' }}
+      LIMIT: ${{ inputs.limit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install
+        run: pip install "numpy>=1.26.4" "pandas>=2.2.2" "requests>=2.32.3" "yfinance==0.2.65"
+      - name: Run study
+        run: |
+          ARGS=""
+          if [ -n "$LIMIT" ]; then ARGS="--limit $LIMIT"; fi
+          case "$TASK" in
+            cci-scan)     python studies/cci_weekly.py scan $ARGS ;;
+            cci-backtest) python studies/cci_weekly.py backtest $ARGS ;;
+            rks-backtest) python studies/rks_backtest.py $ARGS ;;
+          esac
+      - name: Telegram on failure
+        if: failure()
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=Strategy study '${TASK}' failed. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >/dev/null
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studies-${{ env.TASK }}-${{ github.run_id }}
+          path: studies_out/
+          if-no-files-found: ignore
