@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -159,7 +160,8 @@ def backtest(limit: int | None, send: bool) -> dict:
         summary["signals"][name] = s
     (OUT / "cci_weekly_summary.json").write_text(json.dumps(summary, indent=2))
     (OUT / "cci_weekly_stats_short.json").write_text(json.dumps(
-        {k: {"8w": v["8w"], "excess8": v["8w_excess_vs_nifty"]} for k, v in summary["signals"].items()}))
+        {k: {"8w": v["8w"], "excess8": v["8w_excess_vs_nifty"], "rule": v["rule_exit"]}
+         for k, v in summary["signals"].items()}))
 
     b8 = summary["baseline"]["8w"]
     lines = [f"Weekly CCI breakout - 10-year backtest ({summary['stocks']} stocks, buy next week's open)",
@@ -192,51 +194,71 @@ def backtest(limit: int | None, send: bool) -> dict:
     return summary
 
 
+MAX_STOP_PCT = float(os.getenv("CCI_MAX_STOP_PCT", "12"))
+
+
+def _fmt_price(x: float) -> str:
+    return f"{x:,.0f}" if x >= 1000 else f"{x:,.2f}".rstrip("0").rstrip(".")
+
+
 def scan(limit: int | None, send: bool) -> list[dict]:
     OUT.mkdir(parents=True, exist_ok=True)
     today, frames, _ = load(limit, "2y")
     hits, watch = [], []
-    week = None
+    week_end = None
     for sym, d in frames.items():
         if len(d) < 41 or not d.liquid.iloc[-1] or not np.isfinite(d.CCI.iloc[-1]):
             continue
-        week = week or str(d.index[-1].date())
+        week_end = week_end or (d.index[-1] + pd.Timedelta(days=4)).strftime("%d %b %Y")
         last = d.iloc[-1]
         kinds = [n for n in SIGNALS if bool(last[n])]
         if kinds:
-            hits.append({"symbol": sym, "signals": kinds, "close": round(float(last.Close), 2),
+            close, stop = float(last.Close), float(last.Low)
+            hits.append({"symbol": sym, "signals": kinds, "close": round(close, 2),
                          "cci": round(float(last.CCI), 1), "prev_cci": round(float(d.CCI.iloc[-2]), 1),
-                         "high20": round(float(last.HIGH20), 2),
-                         "week_low_stop": round(float(last.Low), 2)})
+                         "high20": round(float(last.HIGH20), 2), "stop": round(stop, 2),
+                         "stop_pct": round((close - stop) / close * 100, 1)})
         elif 70 <= last.CCI <= 100 and last.CCI > d.CCI.iloc[-2]:
             watch.append((sym, round(float(last.CCI), 1)))
-    hits.sort(key=lambda h: ("CCI100_HIGH" not in h["signals"], -h["cci"]))
     pd.DataFrame(hits).to_csv(OUT / "cci_weekly_scan.csv", index=False)
+
+    strong = sorted([h for h in hits if "CCI100_HIGH" in h["signals"]], key=lambda h: h["stop_pct"])
+    buy = [h for h in strong if h["stop_pct"] <= MAX_STOP_PCT]
+    wide = [h for h in strong if h["stop_pct"] > MAX_STOP_PCT]
+    weak = [h for h in hits if "CCI100_HIGH" not in h["signals"]]
 
     stats_file = OUT / "cci_weekly_stats_short.json"
     stats = json.loads(stats_file.read_text()) if stats_file.exists() else {}
-    lines = [f"Weekly CCI breakouts - week starting {week} ({len(frames)} stocks)"]
-    if not hits:
-        lines.append("No weekly CCI breakout this week.")
-    for h in hits[:25]:
-        tag = " + 20W HIGH" if "CCI100_HIGH" in h["signals"] else (
-            " (reversal from -100)" if h["signals"] == ["CCI_REVERSAL"] else "")
-        lines.append(f"{h['symbol']}{tag} | Close {h['close']} | CCI {h['prev_cci']} -> {h['cci']} | "
-                     f"20W high {h['high20']} | Weekly-low stop {h['week_low_stop']}")
-    if len(hits) > 25:
-        lines.append(f"...and {len(hits) - 25} more (see CSV)")
+    st = stats.get("CCI100_HIGH", {})
+
+    L = [f"📈 WEEKLY CCI BREAKOUT – week ending {week_end}",
+         "How to use: buy Monday at the open (CNC/delivery). Hold for weeks.",
+         "Sell next Monday if a Friday close is below the Stop, or weekly CCI turns negative.",
+         ""]
+    if buy:
+        L.append(f"✅ BUY ({len(buy)})")
+        for i, h in enumerate(buy, 1):
+            L.append(f"{i}. {h['symbol']} – Buy ~₹{_fmt_price(h['close'])} | Stop ₹{_fmt_price(h['stop'])} "
+                     f"(risk {h['stop_pct']}%)")
+    else:
+        L.append("✅ BUY: none this week")
+    if wide:
+        L += ["", f"⚠️ SKIP – strong, but stop is more than {MAX_STOP_PCT:.0f}% away"]
+        for h in wide:
+            L.append(f"• {h['symbol']} – ₹{_fmt_price(h['close'])} | Stop ₹{_fmt_price(h['stop'])} "
+                     f"(risk {h['stop_pct']}%)")
+    if weak:
+        L += ["", "👀 WATCH ONLY – weaker signal (no 20-week high): " + ", ".join(h["symbol"] for h in weak)]
     if watch:
         watch.sort(key=lambda x: -x[1])
-        lines.append("Close to breakout (CCI 70-100, rising): " +
-                     ", ".join(f"{s} {c}" for s, c in watch[:15]))
-    if stats:
-        lines.append("10y backtest, 8 weeks after signal:")
-        for name, s in stats.items():
-            if s["8w"].get("n"):
-                lines.append(f"  {name}: avg {s['8w']['avg']}%, win {s['8w']['win_pct']}%, "
-                             f"vs Nifty {s['excess8'].get('avg')}%")
-    lines.append("Entry idea: next week's open; exit on weekly CCI < 0 or close below the stop. Research only.")
-    text = "\n".join(lines)
+        L += ["", "🔜 Close to a breakout: " + ", ".join(s for s, _ in watch[:10])]
+    if st.get("8w", {}).get("n"):
+        r = st.get("rule", {})
+        L += ["", f"📊 Past 10 years ({st['8w']['n']} BUY-type signals): about {round((r.get('win_pct') or 0) / 10)} in 10 "
+                  f"trades ended in profit; average {r.get('avg')}% per trade with the sell rule. "
+                  "Few big winners pay for many small losses – take every trade, don't average down."]
+    L.append("Research only, not advice.")
+    text = "\n".join(L)
     if send:
         telegram_text(text)
     else:
