@@ -48,6 +48,15 @@ still open is closed at the end of the day. The Telegram EOD summary shows
 hits, SLs, average move, the day's biggest gap and how many chains each
 model could fit. Fits are saved to `state/calibration.json`.
 
+## Paper trades
+
+`paper.py` "buys" every alert, 1 lot, at the real ask right after the alert and
+"sells" at the real bid: target 25% (`PAPER_TARGET_PCT`), SL 10%
+(`PAPER_SL_PCT`), charges included. The alert's own target is followed on the
+same trades for comparison. On expiry day there are no new trades from 14:00 and
+open ones close by 14:45. Normal alerts and Daily picks are counted separately
+in one evening message; results are in `state/paper.json`. No real orders.
+
 ## Setup
 
 1. Telegram bot: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.

@@ -57,6 +57,7 @@ from config import (
     USE_ALL_UNDERLYINGS,
     VORTEX_ENABLED,
 )
+from paper import Paper
 from pricing import (
     MODEL_SPECS,
     calibrate,
@@ -90,6 +91,7 @@ CAL_MODELS = ("bs", "heston", "merton", "bates")
 _STATE_LOCK = threading.Lock()
 _CAL_LOCK = threading.Lock()
 _UPSTOX_THROTTLE = threading.Semaphore(5)  # max 5 concurrent Upstox calls
+PAPER = Paper()                            # paper trades, never real orders
 _CALIBRATION: dict = {}                    # underlying_key -> latest fits
 
 
@@ -397,6 +399,7 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
             trade_data = {
                 "display": display,
                 "underlying": underlying["name"],
+                "underlying_key": key,
                 "instrument_key": leg["instrument_key"],
                 "expiry": expiry,
                 "strike": q["strike"],
@@ -452,6 +455,7 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                 if trade_key in state["alerts"]:
                     continue
                 state["alerts"][trade_key] = trade_data
+                PAPER.enter(trade_data, "normal")
                 save_alerts_state(state)
                 new_alerts += 1
 
@@ -536,6 +540,7 @@ def finish_day(state: dict) -> None:
     with _CAL_LOCK:
         if _CALIBRATION:
             save_calibration_state(_CALIBRATION)
+    PAPER.finish()
 
 
 # ------------------------------------------------------------
@@ -616,6 +621,7 @@ def maybe_daily_pick(state: dict, candidates: list, weights: dict) -> None:
         "best gap right now)\n" + best["message"])
     with _STATE_LOCK:
         state["alerts"][best["key"]] = trade
+        PAPER.enter(trade, "daily")
         save_alerts_state(state)
 
 
@@ -661,6 +667,7 @@ def main() -> None:
     except Exception as exc:
         print(f"Telegram error: {exc}")
 
+    PAPER.start()
     cycle = 0
     last_scan = 0.0
     empty_alerted = False
@@ -705,6 +712,7 @@ def main() -> None:
         finish_day(state)
     else:
         save_alerts_state(state)
+        PAPER.stop()  # the second window picks up what is still open
 
 
 if __name__ == "__main__":

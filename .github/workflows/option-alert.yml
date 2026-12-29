@@ -26,6 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
+          ref: ${{ github.ref_name }}  # newest state, not the one from when this run was queued
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -59,6 +60,8 @@ jobs:
           CAL_MAX_RMSE: "3.0"
           DAILY_PICK_ENABLED: "true"
           DAILY_PICK_TIME: "13:30"
+          PAPER_TARGET_PCT: "0.25"
+          PAPER_SL_PCT: "0.10"
         run: python monitor.py
         timeout-minutes: 355
 
