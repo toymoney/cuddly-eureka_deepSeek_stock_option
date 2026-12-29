@@ -8,6 +8,7 @@ saved as a run artifact (`studies_out/`).
 |---|---|---|
 | `cci-scan` | Weekly CCI(20) breakout scan on the 200-stock universe, plus stocks near a breakout | Automatic every Saturday 08:47 IST |
 | `cci-backtest` | 10 years of weekly data: returns after each signal type vs Nifty and vs buying any stock | On demand |
+| `short-swing` | 10-year test of five 1–2 day buy setups (RSI2 dip, 3 down days, IBS, NR7 breakout, strong close) after delivery costs | On demand |
 | `rks-backtest` | Replays the RKS-IntraDayScanner live rules on every 5-min slot of the last ~60 sessions | On demand (about 1 hour) |
 
 ## Weekly CCI signals
