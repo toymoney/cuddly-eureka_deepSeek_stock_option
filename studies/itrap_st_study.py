@@ -55,7 +55,7 @@ def main():
 
     tr = IB.run(data, p)
     if not tr.empty:
-        IB.report(tr, p, str(OUT))
+        print(IB.report(tr, p, str(OUT)))
         tr["final"] = tr.layer >= 4
         tr["daily"] = tr.layer >= 2
         msg += headline(tr, p, "ITrap — CHART SIGNAL (all filters)", "final", "script SL")
@@ -65,7 +65,7 @@ def main():
 
     st = IB.run_st(data, p)
     if not st.empty:
-        IB.report_st(st, p, str(OUT))
+        print(IB.report_st(st, p, str(OUT)))
         msg += headline(st, p, "Supertrend 10m flip + vol2>vol1", "vol_ok", "ST line")
         st["all"] = True
         msg += headline(st, p, "Supertrend 10m flip, any volume", "all", "ST line")
