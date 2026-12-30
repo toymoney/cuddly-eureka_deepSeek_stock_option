@@ -551,10 +551,14 @@ def synthetic(n_days=120, seed=1) -> pd.DataFrame:
 #   at the CLOSE of candle 2 (volume is only known once candle 2 has closed).
 # ─────────────────────────────────────────────────────────────────────────────
 
-def to_10m(d: pd.DataFrame) -> pd.DataFrame:
+def to_10m(d: pd.DataFrame, minutes: int = 10) -> pd.DataFrame:
+    """Merge candles into `minutes` bars anchored at 09:15 each day (5 -> 10 etc.)."""
+    step = d.index.to_series().diff().dt.total_seconds().median() / 60
+    if step and abs(step - minutes) < 0.5:
+        return d[["open", "high", "low", "close", "volume"]]
     out = []
     for _, g in d.groupby(d.index.normalize()):
-        r = g.resample("10min", origin=g.index[0].normalize() + pd.Timedelta("9h15min"),
+        r = g.resample(f"{minutes}min", origin=g.index[0].normalize() + pd.Timedelta("9h15min"),
                        label="left", closed="left").agg(
             {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
         out.append(r)
@@ -586,12 +590,12 @@ def supertrend(h, l, c, period=10, mult=1.7):
     return pd.Series(line, index=c.index), pd.Series(dr, index=c.index)
 
 
-def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry="15:00", invert=False) -> pd.DataFrame:
+def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry="15:00", invert=False, tf: int = 10) -> pd.DataFrame:
     """invert=True trades AGAINST the flip (short on a BUY flip, buy on a SELL flip); stop = same % distance as the ST line."""
     rows = []
     ex_t, le_t = pd.Timestamp(p.exit_time).time(), pd.Timestamp(last_entry).time()
     for sym, df5 in data.items():
-        d = to_10m(df5)
+        d = to_10m(df5, tf)
         if len(d) < 50:
             continue
         line, dr = supertrend(d.high, d.low, d.close, period, mult)
@@ -663,11 +667,11 @@ def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry=
     return pd.DataFrame(rows)
 
 
-def report_st(tr: pd.DataFrame, p: P, outdir: str, tag: str = "") -> str:
+def report_st(tr: pd.DataFrame, p: P, outdir: str, tag: str = "", tf: int = 10) -> str:
     os.makedirs(outdir, exist_ok=True)
     tr.to_csv(os.path.join(outdir, f"st_signals{tag}.csv"), index=False)
     title = "REVERSED (trade against the flip)" if tag else "normal (trade with the flip)"
-    L = [f"# Supertrend(10,1.7) 10-min flip + volume backtest — {title}\n",
+    L = [f"# Supertrend(10,1.7) {tf}-min flip + volume backtest — {title}\n",
          f"Symbols: {tr.symbol.nunique()} | Period: {tr.time.min()} → {tr.time.max()} | Entry: close of candle 2 | "
          f"Stop 'scriptSL' = Supertrend line | Exit: target/stop/{p.exit_time} | Cost {p.cost_pct}%\n"]
     for side in ("BUY", "SELL"):
