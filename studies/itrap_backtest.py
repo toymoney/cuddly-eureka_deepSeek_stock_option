@@ -586,7 +586,8 @@ def supertrend(h, l, c, period=10, mult=1.7):
     return pd.Series(line, index=c.index), pd.Series(dr, index=c.index)
 
 
-def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry="15:00") -> pd.DataFrame:
+def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry="15:00", invert=False) -> pd.DataFrame:
+    """invert=True trades AGAINST the flip (short on a BUY flip, buy on a SELL flip); stop = same % distance as the ST line."""
     rows = []
     ex_t, le_t = pd.Timestamp(p.exit_time).time(), pd.Timestamp(last_entry).time()
     for sym, df5 in data.items():
@@ -611,7 +612,8 @@ def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry=
             e = k + 1                          # candle 2
             if D[e] != D[k] or T[e].time() > le_t or DR[e] != DR[k]:
                 continue                       # must be same day, before last entry, still same trend
-            side = int(DR[k])
+            flip = int(DR[k])
+            side = -flip if invert else flip
             vol_ok = V[e] > V[k]
             ep = C[e]
             # forward bars same day up to exit time
@@ -620,13 +622,13 @@ def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry=
             while j < n and D[j] == D[e] and T[j].time() <= ex_t:
                 fwd.append(j)
                 j += 1
-            rec = {"symbol": sym, "time": T[e], "flip_time": T[k], "side": "BUY" if side > 0 else "SELL",
+            rec = {"symbol": sym, "time": T[e], "flip_time": T[k], "side": "BUY" if side > 0 else "SELL", "flip": "BUY" if flip > 0 else "SELL",
                    "vol_ok": vol_ok, "vol_ratio": V[e] / V[k] if V[k] else np.nan,
                    "flip_volx": V[k] / avgv[k] if avgv[k] else np.nan,
-                   "c2_same_color": bool((C[e] > O[e]) if side > 0 else (C[e] < O[e])),
+                   "c2_same_color": bool((C[e] > O[e]) if flip > 0 else (C[e] < O[e])),
                    "flip_body_atr": abs(C[k] - O[k]) / atr[k] if atr[k] else np.nan,
                    "hour": T[e].strftime("%H:%M"),
-                   "vwap_side": bool((ep > d.vwap.values[e]) if side > 0 else (ep < d.vwap.values[e])),
+                   "vwap_side": bool((ep > d.vwap.values[e]) if flip > 0 else (ep < d.vwap.values[e])),
                    "st_dist_pct": abs(ep - LN[e]) / ep * 100,
                    "gap_pct": (dayopen.get(D[e], np.nan) - dayclose.get(D[e], np.nan)) / dayclose.get(D[e], np.nan) * 100,
                    "day_chg_pct": (ep - dayclose.get(D[e], np.nan)) / dayclose.get(D[e], np.nan) * 100,
@@ -638,7 +640,7 @@ def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry=
             adv = (ep - ll) / ep * 100 if side > 0 else (hh - ep) / ep * 100
             rec["MFE"], rec["MAE"] = float(fav.max()), float(adv.max())
             rec["EOD_pct"] = float((cc[-1] - ep) / ep * 100 * side)
-            flipback = np.where(dd != side)[0]
+            flipback = np.where(dd != flip)[0]   # exit when Supertrend flips back
             fb = flipback[0] if len(flipback) else len(fwd) - 1
             rec["flipExit_pct"] = float((cc[fb] - ep) / ep * 100 * side)   # pure Supertrend exit
             stops = {"scriptSL": rec["scriptSL_pct"]}
@@ -661,15 +663,16 @@ def run_st(data: dict[str, pd.DataFrame], p: P, period=10, mult=1.7, last_entry=
     return pd.DataFrame(rows)
 
 
-def report_st(tr: pd.DataFrame, p: P, outdir: str) -> str:
+def report_st(tr: pd.DataFrame, p: P, outdir: str, tag: str = "") -> str:
     os.makedirs(outdir, exist_ok=True)
-    tr.to_csv(os.path.join(outdir, "st_signals.csv"), index=False)
-    L = ["# Supertrend(10,1.7) 10-min flip + volume backtest\n",
+    tr.to_csv(os.path.join(outdir, f"st_signals{tag}.csv"), index=False)
+    title = "REVERSED (trade against the flip)" if tag else "normal (trade with the flip)"
+    L = [f"# Supertrend(10,1.7) 10-min flip + volume backtest — {title}\n",
          f"Symbols: {tr.symbol.nunique()} | Period: {tr.time.min()} → {tr.time.max()} | Entry: close of candle 2 | "
          f"Stop 'scriptSL' = Supertrend line | Exit: target/stop/{p.exit_time} | Cost {p.cost_pct}%\n"]
     for side in ("BUY", "SELL"):
         s = tr[tr.side == side]
-        L.append(f"\n## {side}\n\n### Volume rule ON vs OFF (target 1%, Supertrend-line stop)\n")
+        L.append(f"\n## Trade {side}" + (f" (on {'SELL' if side == 'BUY' else 'BUY'} flip)" if tag else "") + "\n\n### Volume rule ON vs OFF (target 1%, Supertrend-line stop)\n")
         rows = []
         for lbl, sub in (("all flips", s), ("vol2 > vol1 (your rule)", s[s.vol_ok]), ("vol2 <= vol1", s[~s.vol_ok])):
             st = stats(sub, "scriptSL", 1.0, p.cost_pct)
@@ -711,7 +714,7 @@ def report_st(tr: pd.DataFrame, p: P, outdir: str) -> str:
             L.append(f"\n### Patterns ({side}, 1% target, ST-line stop, base win {base:.1f}%)\n")
             L.append(md_table(out, "feature"))
     txt = "\n".join(L)
-    with open(os.path.join(outdir, "st_summary.md"), "w") as f:
+    with open(os.path.join(outdir, f"st_summary{tag}.md"), "w") as f:
         f.write(txt)
     return txt
 
