@@ -45,6 +45,9 @@ from config import (
     MIN_BID_ASK_SPREAD_PCT,
     MIN_MINUTES_TO_EXPIRY,
     MIN_MODELS_AGREE,
+    AGREE_MARGIN_PCT,
+    CHAIN_GAP_MIN_PCT,
+    MMAR_MAX_IV_RATIO,
     MIN_OI,
     MIN_PRICE_DIFF_PCT,
     MIN_VALID_MODELS,
@@ -332,6 +335,9 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
     fits = {m: f for m, f in cal["fits"].items() if f["ok"]}
 
     mmar = mmar_forecast(get_close_series(key), now, expiry, T)
+    if mmar and cal.get("atm_iv"):
+        # One wild week must not double a price: cap MMAR vol vs implied vol
+        mmar.sigma = min(mmar.sigma, MMAR_MAX_IV_RATIO * cal["atm_iv"])
 
     strikes = [q["strike"] for q in quotes]
     atm_idx = min(range(len(strikes)), key=lambda i: abs(strikes[i] - F))
@@ -371,23 +377,34 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                 continue
             ask = leg["ask"]
             gap = (fair - ask) / ask
-            agree = sum(1 for p in valid.values() if p > ask)
+            # A model "agrees" only if it is clearly above the ask
+            agree = sum(1 for p in valid.values()
+                        if p >= ask * (1.0 + AGREE_MARGIN_PCT))
+            # The gap must exist in the chain-fitted models on their own;
+            # MMAR (realized vol) can only confirm it, not create it.
+            chain_px = {m: p for m, p in valid.items() if m in CAL_MODELS}
+            chain_fair = ensemble_price(chain_px, weights)
+            chain_gap = (chain_fair - ask) / ask if chain_fair else -1.0
+            chain_up = sum(1 for p in chain_px.values() if p > ask)
+            mmar_ok = "mmar" not in valid or valid["mmar"] > ask
             display = f"{underlying['name']} {fmt_num(q['strike'])} {side}"
-            note_gap(state, today, display, gap, agree, len(valid))
+            note_gap(state, today, display, chain_gap, agree, len(valid))
 
             trade_key = f"{today}|{leg['instrument_key']}"
             if trade_key in state["alerts"]:
                 continue
 
             entry = round(ask, 2)
-            target = round(fair, 2)
+            target = round(chain_fair or fair, 2)
             stop_loss = round(entry * (1.0 - SHADOW_SL_PCT), 2)
             model_txt = ", ".join(f"{m} {fmt_num(round(p, 2))}"
                                   for m, p in sorted(valid.items()))
             message = (
                 f"Buy {display} at {fmt_num(entry)} (ask), "
                 f"Target {fmt_num(target)}, SL {fmt_num(stop_loss)}\n"
-                f"Gap {gap * 100:.1f}% | {agree}/{len(valid)} models above ask\n"
+                f"Gap {chain_gap * 100:.1f}% (chain models), "
+                f"{gap * 100:.1f}% with MMAR | {agree}/{len(valid)} models "
+                f"{AGREE_MARGIN_PCT * 100:.0f}%+ above ask\n"
                 f"Models: {model_txt}"
             )
             if bias:
@@ -413,6 +430,7 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                 "alert_ltp": leg["ltp"],
                 "last_ltp": leg["ltp"] or entry,
                 "difference_pct": round(gap * 100, 2),
+                "chain_gap_pct": round(chain_gap * 100, 2),
                 "models_agree": f"{agree}/{len(valid)}",
                 "status": "OPEN",
                 "created_at": now.isoformat(),
@@ -431,10 +449,11 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                                   if bias else None),
             }
 
-            if (candidates is not None and len(valid) >= 2
-                    and agree * 2 > len(valid) and gap > 0):
+            if (candidates is not None and len(chain_px) >= 2
+                    and chain_up * 2 > len(chain_px) and chain_gap > 0
+                    and mmar_ok):
                 with _STATE_LOCK:
-                    candidates.append({"gap": gap, "key": trade_key,
+                    candidates.append({"gap": chain_gap, "key": trade_key,
                                        "trade": trade_data,
                                        "message": message})
 
@@ -442,7 +461,9 @@ def process_underlying(underlying: dict, state: dict, now: datetime,
                 continue
             if len(valid) < MIN_VALID_MODELS or agree < MIN_MODELS_AGREE:
                 continue
-            if gap < MIN_PRICE_DIFF_PCT:
+            if len(chain_px) < 2 or chain_gap < CHAIN_GAP_MIN_PCT:
+                continue
+            if gap < MIN_PRICE_DIFF_PCT or not mmar_ok:
                 continue
 
             try:

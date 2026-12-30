@@ -29,7 +29,11 @@ Each model is fitted with a robust loss in units of the bid-ask half-spread,
 so one mispriced quote cannot bend the fit. A model is used for an
 underlying only if it fits the quotes nearest ATM within `CAL_MAX_RMSE`
 half-spreads. An alert needs at least `MIN_VALID_MODELS` usable models, at
-least `MIN_MODELS_AGREE` of them above the ask, and the gap at the ask.
+least `MIN_MODELS_AGREE` of them `AGREE_MARGIN_PCT` (5%) or more above the
+ask, and a gap of `CHAIN_GAP_MIN_PCT` from the chain-fitted models alone
+(BS smile, Heston, Merton, Bates). MMAR can confirm a gap but not create
+one, and its volatility is capped at `MMAR_MAX_IV_RATIO` (1.5x) the ATM
+implied volatility. Target = the chain-fitted fair value.
 
 ## Daily pick (at least one alert a day)
 

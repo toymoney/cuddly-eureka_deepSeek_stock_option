@@ -52,6 +52,14 @@ CAL_REFIT_MIN = int(os.getenv("CAL_REFIT_MIN", "0"))  # 0 = refit every scan
 # Gap signal: buy when ensemble fair value is above the ASK by MIN_PRICE_DIFF_PCT
 # and at least MIN_MODELS_AGREE valid models also price it above the ask.
 MIN_MODELS_AGREE = int(os.getenv("MIN_MODELS_AGREE", "3"))
+# A model counts as agreeing only if it is this far above the ask
+AGREE_MARGIN_PCT = float(os.getenv("AGREE_MARGIN_PCT", "0.05"))
+# Gap required from the chain-fitted models alone (BS smile, Heston, Merton,
+# Bates). MMAR may confirm a gap but cannot create one.
+CHAIN_GAP_MIN_PCT = float(os.getenv("CHAIN_GAP_MIN_PCT",
+                                    os.getenv("MIN_PRICE_DIFF_PCT", "0.10")))
+# Cap MMAR's realized-vol forecast at this multiple of ATM implied vol
+MMAR_MAX_IV_RATIO = float(os.getenv("MMAR_MAX_IV_RATIO", "1.5"))
 MIN_VALID_MODELS = int(os.getenv("MIN_VALID_MODELS", "3"))
 MIN_MINUTES_TO_EXPIRY = int(os.getenv("MIN_MINUTES_TO_EXPIRY", "30"))
 # At least one alert a day: if nothing crossed the trigger by this time (IST),
