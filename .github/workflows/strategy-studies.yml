@@ -16,6 +16,7 @@ on:
           - cci-backtest
           - rks-backtest
           - short-swing
+          - itrap-supertrend
       limit:
         description: 'Optional: only the first N stocks (blank = all 200)'
         required: false
@@ -57,6 +58,7 @@ jobs:
             cci-backtest) python studies/cci_weekly.py backtest $ARGS ;;
             rks-backtest) python studies/rks_backtest.py $ARGS ;;
             short-swing)  python studies/short_swing.py $ARGS ;;
+            itrap-supertrend) python studies/itrap_st_study.py $ARGS ;;
           esac
       - name: Telegram on failure
         if: failure()
