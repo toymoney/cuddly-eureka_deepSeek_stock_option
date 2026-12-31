@@ -55,6 +55,31 @@
      "time": "12:33:44"
     }
    }
+  },
+  {
+   "day": "2026-12-31",
+   "at": "13:35:24",
+   "kind": "daily",
+   "name": "BankNifty 63000 PE",
+   "key": "NSE_FO|56568",
+   "expiry": "2027-01-25",
+   "gap_pct": 1.18,
+   "alert_price": 1002.0,
+   "status": "OPEN",
+   "fill": 988.75,
+   "lot": 30,
+   "sl": 889.88,
+   "legs": {
+    "main": {
+     "target": 1235.94
+    },
+    "fair": {
+     "target": 1003.09,
+     "exit": 1003.09,
+     "how": "TARGET",
+     "time": "13:48:45"
+    }
+   }
   }
  ],
  "last_summary": "2026-12-30"

@@ -2930,6 +2930,63 @@
       "min_ltp": 19.8,
       "exit_ltp": 19.8,
       "exit_time": "2026-12-30T13:07:34.741131+05:30"
+    },
+    "2026-12-31|NSE_FO|56568": {
+      "display": "BankNifty 63000 PE",
+      "underlying": "BankNifty",
+      "underlying_key": "NSE_INDEX|Nifty Bank",
+      "instrument_key": "NSE_FO|56568",
+      "expiry": "2027-01-25",
+      "strike": 63000.0,
+      "side": "PE",
+      "entry": 1002.0,
+      "target": 1003.09,
+      "sl": 901.8,
+      "theoretical": 1003.09,
+      "bid": 1000.35,
+      "ask": 1002.0,
+      "alert_ltp": 1000.75,
+      "last_ltp": 1010.95,
+      "difference_pct": 1.18,
+      "chain_gap_pct": 0.11,
+      "models_agree": "1/5",
+      "status": "HIT_TARGET",
+      "created_at": "2026-12-31T13:34:57.797484+05:30",
+      "T_years": 0.068712,
+      "spot": 62604.3,
+      "forward": 62988.0,
+      "dots_deviation_pct": 0.165,
+      "model_prices": {
+        "bs": 1003.0976,
+        "heston": 1003.1008,
+        "merton": 1003.0535,
+        "bates": 1003.1067,
+        "mmar": 1074.8743
+      },
+      "fit_rmse": {
+        "bs": 0.14,
+        "heston": 0.155,
+        "merton": 0.143,
+        "bates": 0.14
+      },
+      "mmar_sigma": 0.163,
+      "hurst": 0.548,
+      "atm_iv": 0.152,
+      "weights": {
+        "bs": 0.15,
+        "heston": 0.25,
+        "merton": 0.2,
+        "bates": 0.25,
+        "mmar": 0.15
+      },
+      "vortex": null,
+      "vortex_candle": null,
+      "pick": "daily",
+      "ltp_updates": 14,
+      "max_ltp": 1010.95,
+      "min_ltp": 945.85,
+      "exit_ltp": 1010.95,
+      "exit_time": "2026-12-31T13:48:45.123014+05:30"
     }
   },
   "last_eod_summary_date": "2026-12-30",
@@ -2947,8 +3004,15 @@
       "max_gap": 26.88,
       "display": "PREMIERENE 710 CE",
       "agree": "2/5"
+    },
+    "2026-12-31": {
+      "checked": 433,
+      "max_gap_frac": 0.017953832601811878,
+      "max_gap": 1.8,
+      "display": "RADICO 4300 PE",
+      "agree": "0/5"
     }
   },
   "model_version": 2,
-  "daily_pick_date": "2026-12-30"
+  "daily_pick_date": "2026-12-31"
 }

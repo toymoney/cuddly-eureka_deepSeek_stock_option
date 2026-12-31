@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -34,6 +34,11 @@
     {
       "name": "PGEL",
       "instrument_key": "NSE_EQ|INE457L01029",
+      "expiry": "current_month"
+    },
+    {
+      "name": "BLUESTARCO",
+      "instrument_key": "NSE_EQ|INE472A01039",
       "expiry": "current_month"
     },
     {
@@ -107,18 +112,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "ASIANPAINT",
-      "instrument_key": "NSE_EQ|INE021A01026",
-      "expiry": "current_month"
-    },
-    {
       "name": "MANAPPURAM",
       "instrument_key": "NSE_EQ|INE522D01027",
       "expiry": "current_month"
     },
     {
-      "name": "BLUESTARCO",
-      "instrument_key": "NSE_EQ|INE472A01039",
+      "name": "ASIANPAINT",
+      "instrument_key": "NSE_EQ|INE021A01026",
       "expiry": "current_month"
     },
     {
@@ -167,6 +167,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "SAIL",
+      "instrument_key": "NSE_EQ|INE114A01011",
+      "expiry": "current_month"
+    },
+    {
       "name": "ADANIPORTS",
       "instrument_key": "NSE_EQ|INE742F01042",
       "expiry": "current_month"
@@ -192,11 +197,6 @@
       "expiry": "current_month"
     },
     {
-      "name": "SAIL",
-      "instrument_key": "NSE_EQ|INE114A01011",
-      "expiry": "current_month"
-    },
-    {
       "name": "SONACOMS",
       "instrument_key": "NSE_EQ|INE073K01018",
       "expiry": "current_month"
@@ -207,13 +207,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "BOSCHLTD",
-      "instrument_key": "NSE_EQ|INE323A01034",
+      "name": "TDPOWERSYS",
+      "instrument_key": "NSE_EQ|INE419M01035",
       "expiry": "current_month"
     },
     {
-      "name": "TDPOWERSYS",
-      "instrument_key": "NSE_EQ|INE419M01035",
+      "name": "BOSCHLTD",
+      "instrument_key": "NSE_EQ|INE323A01034",
       "expiry": "current_month"
     },
     {
@@ -447,6 +447,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "PATANJALI",
+      "instrument_key": "NSE_EQ|INE619A01035",
+      "expiry": "current_month"
+    },
+    {
       "name": "GVT&D",
       "instrument_key": "NSE_EQ|INE200A01026",
       "expiry": "current_month"
@@ -514,11 +519,6 @@
     {
       "name": "MOTILALOFS",
       "instrument_key": "NSE_EQ|INE338I01027",
-      "expiry": "current_month"
-    },
-    {
-      "name": "LICHSGFIN",
-      "instrument_key": "NSE_EQ|INE115A01026",
       "expiry": "current_month"
     },
     {
@@ -634,11 +634,6 @@
     {
       "name": "VOLTAS",
       "instrument_key": "NSE_EQ|INE226A01021",
-      "expiry": "current_month"
-    },
-    {
-      "name": "VMM",
-      "instrument_key": "NSE_EQ|INE01EA01019",
       "expiry": "current_month"
     },
     {
@@ -877,13 +872,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "TATACONSUM",
-      "instrument_key": "NSE_EQ|INE192A01025",
+      "name": "RELIANCE",
+      "instrument_key": "NSE_EQ|INE002A01018",
       "expiry": "current_month"
     },
     {
-      "name": "RELIANCE",
-      "instrument_key": "NSE_EQ|INE002A01018",
+      "name": "TATACONSUM",
+      "instrument_key": "NSE_EQ|INE192A01025",
       "expiry": "current_month"
     },
     {
@@ -912,11 +907,6 @@
       "expiry": "current_month"
     },
     {
-      "name": "PATANJALI",
-      "instrument_key": "NSE_EQ|INE619A01035",
-      "expiry": "current_month"
-    },
-    {
       "name": "DELHIVERY",
       "instrument_key": "NSE_EQ|INE148O01028",
       "expiry": "current_month"
@@ -934,6 +924,11 @@
     {
       "name": "VEDL",
       "instrument_key": "NSE_EQ|INE205A01025",
+      "expiry": "current_month"
+    },
+    {
+      "name": "VMM",
+      "instrument_key": "NSE_EQ|INE01EA01019",
       "expiry": "current_month"
     },
     {
@@ -1007,23 +1002,23 @@
       "expiry": "current_month"
     },
     {
-      "name": "INDIGO",
-      "instrument_key": "NSE_EQ|INE646L01027",
-      "expiry": "current_month"
-    },
-    {
       "name": "CUPID",
       "instrument_key": "NSE_EQ|INE509F01029",
       "expiry": "current_month"
     },
     {
-      "name": "RBLBANK",
-      "instrument_key": "NSE_EQ|INE976G01028",
+      "name": "INDIGO",
+      "instrument_key": "NSE_EQ|INE646L01027",
       "expiry": "current_month"
     },
     {
       "name": "HDFCLIFE",
       "instrument_key": "NSE_EQ|INE795G01014",
+      "expiry": "current_month"
+    },
+    {
+      "name": "RBLBANK",
+      "instrument_key": "NSE_EQ|INE976G01028",
       "expiry": "current_month"
     },
     {
@@ -1062,13 +1057,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "ITC",
-      "instrument_key": "NSE_EQ|INE154A01025",
+      "name": "NATIONALUM",
+      "instrument_key": "NSE_EQ|INE139A01034",
       "expiry": "current_month"
     },
     {
-      "name": "NATIONALUM",
-      "instrument_key": "NSE_EQ|INE139A01034",
+      "name": "ITC",
+      "instrument_key": "NSE_EQ|INE154A01025",
       "expiry": "current_month"
     },
     {
@@ -1079,6 +1074,11 @@
     {
       "name": "LENSKART",
       "instrument_key": "NSE_EQ|INE956O01016",
+      "expiry": "current_month"
+    },
+    {
+      "name": "LICHSGFIN",
+      "instrument_key": "NSE_EQ|INE115A01026",
       "expiry": "current_month"
     },
     {
