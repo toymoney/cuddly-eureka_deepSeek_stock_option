@@ -2989,7 +2989,7 @@
       "exit_time": "2026-12-31T13:48:45.123014+05:30"
     }
   },
-  "last_eod_summary_date": "2026-12-30",
+  "last_eod_summary_date": "2026-12-31",
   "gap_stats": {
     "2026-12-29": {
       "checked": 56,
@@ -3006,7 +3006,7 @@
       "agree": "2/5"
     },
     "2026-12-31": {
-      "checked": 433,
+      "checked": 448,
       "max_gap_frac": 0.017953832601811878,
       "max_gap": 1.8,
       "display": "RADICO 4300 PE",

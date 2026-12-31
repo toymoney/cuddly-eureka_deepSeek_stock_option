@@ -65,13 +65,16 @@
    "expiry": "2027-01-25",
    "gap_pct": 1.18,
    "alert_price": 1002.0,
-   "status": "OPEN",
+   "status": "DONE",
    "fill": 988.75,
    "lot": 30,
    "sl": 889.88,
    "legs": {
     "main": {
-     "target": 1235.94
+     "target": 1235.94,
+     "exit": 928.9,
+     "how": "TIME",
+     "time": "15:12:01"
     },
     "fair": {
      "target": 1003.09,
@@ -82,5 +85,5 @@
    }
   }
  ],
- "last_summary": "2026-12-30"
+ "last_summary": "2026-12-31"
 }
