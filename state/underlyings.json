@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "underlyings": [
     {
       "name": "NIFTY",
@@ -27,6 +27,11 @@
       "expiry": "current_month"
     },
     {
+      "name": "BLUESTARCO",
+      "instrument_key": "NSE_EQ|INE472A01039",
+      "expiry": "current_month"
+    },
+    {
       "name": "PREMIERENE",
       "instrument_key": "NSE_EQ|INE0BS701011",
       "expiry": "current_month"
@@ -34,11 +39,6 @@
     {
       "name": "PGEL",
       "instrument_key": "NSE_EQ|INE457L01029",
-      "expiry": "current_month"
-    },
-    {
-      "name": "BLUESTARCO",
-      "instrument_key": "NSE_EQ|INE472A01039",
       "expiry": "current_month"
     },
     {
@@ -74,6 +74,11 @@
     {
       "name": "PHOENIXLTD",
       "instrument_key": "NSE_EQ|INE211B01039",
+      "expiry": "current_month"
+    },
+    {
+      "name": "UNOMINDA",
+      "instrument_key": "NSE_EQ|INE405E01023",
       "expiry": "current_month"
     },
     {
@@ -822,8 +827,8 @@
       "expiry": "current_month"
     },
     {
-      "name": "UNOMINDA",
-      "instrument_key": "NSE_EQ|INE405E01023",
+      "name": "LODHA",
+      "instrument_key": "NSE_EQ|INE670K01029",
       "expiry": "current_month"
     },
     {
@@ -872,13 +877,13 @@
       "expiry": "current_month"
     },
     {
-      "name": "RELIANCE",
-      "instrument_key": "NSE_EQ|INE002A01018",
+      "name": "TATACONSUM",
+      "instrument_key": "NSE_EQ|INE192A01025",
       "expiry": "current_month"
     },
     {
-      "name": "TATACONSUM",
-      "instrument_key": "NSE_EQ|INE192A01025",
+      "name": "RELIANCE",
+      "instrument_key": "NSE_EQ|INE002A01018",
       "expiry": "current_month"
     },
     {
@@ -1129,11 +1134,6 @@
     {
       "name": "LICI",
       "instrument_key": "NSE_EQ|INE0J1Y01017",
-      "expiry": "current_month"
-    },
-    {
-      "name": "LODHA",
-      "instrument_key": "NSE_EQ|INE670K01029",
       "expiry": "current_month"
     },
     {

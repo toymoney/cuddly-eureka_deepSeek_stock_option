@@ -3011,8 +3011,15 @@
       "max_gap": 1.8,
       "display": "RADICO 4300 PE",
       "agree": "0/5"
+    },
+    "2027-01-01": {
+      "checked": 427,
+      "max_gap_frac": 0.007338070122676558,
+      "max_gap": 0.73,
+      "display": "MidcapNifty 14275 CE",
+      "agree": "0/5"
     }
   },
   "model_version": 2,
-  "daily_pick_date": "2026-12-31"
+  "daily_pick_date": "2027-01-01"
 }
